@@ -1,10 +1,12 @@
 --!strict
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
 local Layout = require(script.Parent.Layout)
+local Onboarding = require(script.Parent.Onboarding)
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 
@@ -19,3 +21,5 @@ end
 
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
+
+Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
