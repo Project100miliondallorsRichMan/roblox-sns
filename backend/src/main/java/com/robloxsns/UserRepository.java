@@ -33,12 +33,14 @@ class UserRepository {
 
 	Optional<HandleState> lockHandleState(long userId) {
 		return jdbc.query("""
-				SELECT handle,
+				SELECT handle, bio, status = 'SUSPENDED' AS suspended,
 				    handle_changed_at > now() - interval '30 days' AS change_limited,
 				    last_text_submitted_at > now() - interval '60 seconds' AS cooling_down
 				FROM users WHERE roblox_user_id = ? FOR UPDATE
-				""", (rs, row) -> new HandleState(rs.getString("handle"), rs.getBoolean("change_limited"),
-				rs.getBoolean("cooling_down")), userId).stream().findFirst();
+				""", (rs, row) -> new HandleState(rs.getString("handle"), rs.getString("bio"),
+				rs.getBoolean("suspended"), rs.getBoolean("change_limited"), rs.getBoolean("cooling_down")), userId)
+			.stream()
+			.findFirst();
 	}
 
 	void setFirstHandle(long userId, String handle) {
@@ -50,6 +52,10 @@ class UserRepository {
 				UPDATE users SET handle = ?, handle_changed_at = now(), last_text_submitted_at = now()
 				WHERE roblox_user_id = ?
 				""", handle, userId);
+	}
+
+	void saveBio(long userId, String bio) {
+		jdbc.update("UPDATE users SET bio = ?, last_text_submitted_at = now() WHERE roblox_user_id = ?", bio, userId);
 	}
 
 }
