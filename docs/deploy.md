@@ -1,6 +1,6 @@
 # 개발용 백엔드 AWS 배포
 
-이슈 #6의 개발 서버 문서다. 서버와 DB는 준비됐고, HTTPS는 DuckDNS가 새 IP를 가리킬 때까지 대기 중이다(2026-12-23).
+이슈 #6의 개발 서버 문서다. 서버, DB, HTTPS가 모두 동작한다(2026-12-23 확인). 로블록스 쪽 연결은 아직 남아 있다.
 
 ## 구성
 
@@ -26,7 +26,7 @@ Roblox 서버 → HTTPS 443 → EC2 [ caddy → backend:8080 → db:5432 ]
 | `DB_URL` | `jdbc:postgresql://db:5432/roblox_sns` |
 | `DB_USERNAME` | `roblox_sns`. `deploy.sh`가 설정한다 |
 | `DB_PASSWORD` | Parameter Store `/roblox-sns/dev/DB_PASSWORD` |
-| `SERVER_SECRET` | Parameter Store `/roblox-sns/dev/SERVER_SECRET`. Roblox Secrets Store에도 같은 값을 넣는다 |
+| `SERVER_SECRET` | Parameter Store `/roblox-sns/dev/SERVER_SECRET`. Roblox Secrets Store에도 `server_secret`으로 같은 값을 넣는다 |
 
 - 하나라도 없으면 백엔드가 시작되지 않는다. 비밀값은 Git과 이미지에 넣지 않는다.
 - DB가 같은 호스트의 Docker 네트워크에 있으므로 `DB_URL`에 `sslmode`를 쓰지 않는다.
@@ -52,14 +52,17 @@ Roblox 서버 → HTTPS 443 → EC2 [ caddy → backend:8080 → db:5432 ]
 
 - 예산은 월 $20이고 50%, 80%, 100%에서 메일이 온다. 무료 혜택이 없으면 예산을 조금 넘는다.
 - 100%에서 EC2를 자동으로 중지한다. 요금 집계가 늦어 초과 지출을 완전히 막지는 못한다.
+- 예산으로 중지된 서버는 자동으로 켜지지 않는다. EC2를 직접 다시 시작해야 한다.
 
 ## 확인 상태
 
 - [x] 백업 1회와 새 DB로의 복원 (2026-12-23)
 - [x] 예산 100% 자동 중지 연결 (2026-12-23)
 - [x] 외부에서 22, 5432, 8080에 접속할 수 없음 (2026-12-23)
-- [ ] DuckDNS가 `54.116.110.93`을 가리키는지 확인한 뒤 `caddy` 실행
-- [ ] 외부에서 HTTPS 주소가 응답하고, 비밀키 없는 API 요청은 거부됨
+- [x] 외부에서 HTTPS 주소가 응답하고, 비밀키 없는 요청은 401, HTTP는 308로 HTTPS에 연결됨 (2026-12-23)
+- [x] EC2를 껐다 켜면 24초 뒤 데이터, 컨테이너 3개, HTTPS, 백업 타이머가 모두 돌아옴 (2026-12-23)
+- [ ] Roblox Secrets Store에 `server_secret` 등록
+- [ ] `Backend.luau`의 `BASE_URL` 설정
 
 ## 출시 전에 할 일
 

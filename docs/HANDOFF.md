@@ -56,12 +56,12 @@
 - [x] Studio에서 예시 응답으로 접속부터 핸들 저장까지 확인 (#12 댓글)
 - [x] 2단계 데이터 형식 머지 (#80). 코디 형식(`outfit`)은 잠정이며 #11 측정 후 별도 PR로 맞춘다
 - [x] 요청 한도 관리(#79)와 공유 콘텐츠 정책 확인(#81) 머지 (#28)
-- [ ] 개발용 AWS 배포 (#6): 서버와 DB, 매일 백업, 예산 100% 자동 중지를 준비했고 복원과 외부 포트 차단도 확인했다(2026-12-23). HTTPS는 DuckDNS 변경 대기 중
+- [ ] 개발용 AWS 배포 (#6): 서버, DB, HTTPS, 매일 백업이 동작하고 예산 100% 자동 중지를 연결했다. 백업 복원, 외부 포트 차단, 서버 재시작도 확인했다(2026-12-23). Roblox Secrets Store 등록과 `BASE_URL` 설정이 남았다
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
-1. #6 배포: DuckDNS가 `54.116.110.93`을 가리키면 `caddy`를 켜고 `docs/deploy.md`의 "확인 상태"에 남은 항목을 끝낸다
-2. #6 완료 후 `Backend.luau`의 `BASE_URL`을 설정하고 1단계 조립 (#12)
+1. #6 배포: Roblox Secrets Store에 `server_secret`을 등록하고 `Backend.luau`의 `BASE_URL`을 `https://roblox-sns-dev.duckdns.org`로 설정한다
+2. #6 완료 후 1단계 조립 (#12)
 3. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
 4. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
 5. #29, #30
