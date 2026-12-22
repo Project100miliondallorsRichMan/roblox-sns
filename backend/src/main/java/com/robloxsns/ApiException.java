@@ -2,13 +2,13 @@ package com.robloxsns;
 
 import org.springframework.http.HttpStatus;
 
-class HandleException extends RuntimeException {
+class ApiException extends RuntimeException {
 
 	final HttpStatus status;
 
 	final String code;
 
-	HandleException(HttpStatus status, String code) {
+	ApiException(HttpStatus status, String code) {
 		super(code);
 		this.status = status;
 		this.code = code;

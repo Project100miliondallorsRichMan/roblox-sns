@@ -123,7 +123,7 @@ class HandleProfileTests {
 
 	private void expectSaved(String handle) throws Exception {
 		request(USER_ID, handle).andExpect(status().isOk())
-			.andExpect(content().json("{\"handle\": \"%s\"}".formatted(handle), JsonCompareMode.STRICT));
+			.andExpect(content().json("{\"handle\": \"%s\", \"bio\": null}".formatted(handle), JsonCompareMode.STRICT));
 		assertThat(findUser(USER_ID)).containsEntry("handle", handle);
 	}
 

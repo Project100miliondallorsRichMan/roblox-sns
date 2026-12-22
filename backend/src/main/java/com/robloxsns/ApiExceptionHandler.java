@@ -1,0 +1,17 @@
+package com.robloxsns;
+
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+
+	@ExceptionHandler
+	ResponseEntity<Map<String, String>> handleError(ApiException e) {
+		return ResponseEntity.status(e.status).body(Map.of("code", e.code));
+	}
+
+}
