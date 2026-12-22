@@ -45,15 +45,15 @@ class PostService {
 
 	private void validate(PostRequest request) {
 		boolean isOutfit = "OUTFIT".equals(request.type());
-		boolean hasOutfit = request.outfit() != null && !request.outfit().isNull();
 		boolean contentMatchesType = isOutfit
-				? hasOutfit && request.outfit().isObject() && request.bgPreset() == null
-				: "TEXT_CARD".equals(request.type()) && !hasOutfit && request.bgPreset() != null
-						&& BG_PRESETS.contains(request.bgPreset());
+				? request.outfit() != null && request.outfit().isObject() && request.bgPreset() == null
+						&& !request.outfit().toString().contains("\\u0000")
+				: "TEXT_CARD".equals(request.type()) && (request.outfit() == null || request.outfit().isNull())
+						&& request.bgPreset() != null && BG_PRESETS.contains(request.bgPreset());
 		require(contentMatchesType && request.topicId() == null, HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		String caption = request.caption();
 		boolean validCaption = caption == null ? isOutfit
-				: !caption.isBlank() && caption.codePointCount(0, caption.length()) <= 150;
+				: !caption.isBlank() && caption.indexOf('\0') < 0 && caption.codePointCount(0, caption.length()) <= 150;
 		require(validCaption, HttpStatus.BAD_REQUEST, "INVALID_TEXT");
 	}
 

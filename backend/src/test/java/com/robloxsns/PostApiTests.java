@@ -9,8 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -28,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,6 +46,9 @@ class PostApiTests {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private TransactionTemplate transaction;
 
 	@Value("${SERVER_SECRET}")
 	private String serverSecret;
@@ -72,11 +74,16 @@ class PostApiTests {
 	@Test
 	void savesOnlyOneOfTwoConcurrentTexts() throws Exception {
 		insertUser(USER_ID, "minsu_01", "ACTIVE");
-		CyclicBarrier start = new CyclicBarrier(2);
-
 		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-			Future<ResultActions> first = executor.submit(createAfter(start, "first"));
-			Future<ResultActions> second = executor.submit(createAfter(start, "second"));
+			List<Future<ResultActions>> requests = transaction.execute(status -> {
+				jdbc.queryForList("SELECT 1 FROM users WHERE roblox_user_id = ? FOR UPDATE", USER_ID);
+				List<Future<ResultActions>> submitted = List.of(executor.submit(() -> create(textCard("first"))),
+						executor.submit(() -> create(textCard("second"))));
+				waitForTwoBlockedRequests();
+				return submitted;
+			});
+			Future<ResultActions> first = requests.get(0);
+			Future<ResultActions> second = requests.get(1);
 
 			boolean firstSaved = first.get().andReturn().getResponse().getStatus() == 200;
 			(firstSaved ? first : second).get().andExpect(status().isOk());
@@ -89,10 +96,14 @@ class PostApiTests {
 	@Test
 	void startsCooldownOnlyWhenTextIsSaved() throws Exception {
 		insertUser(USER_ID, "minsu_01", "ACTIVE");
-		String unsavableOutfit = "{\"name\": \"\\u0000\"}";
-
-		assertThatThrownBy(() -> create(body("OUTFIT", unsavableOutfit, "null", "\"설명\"")))
-			.hasCauseInstanceOf(DataIntegrityViolationException.class);
+		jdbc.execute("ALTER TABLE posts ADD CONSTRAINT reject_all_posts CHECK (false)");
+		try {
+			assertThatThrownBy(() -> create(textCard("first")))
+				.hasCauseInstanceOf(DataIntegrityViolationException.class);
+		}
+		finally {
+			jdbc.execute("ALTER TABLE posts DROP CONSTRAINT reject_all_posts");
+		}
 		assertThat(countPosts()).isZero();
 		assertThat(findCooldownStart()).containsEntry("last_text_submitted_at", null);
 
@@ -129,12 +140,13 @@ class PostApiTests {
 	void rejectsInvalidRequestAndDisallowedAuthor() throws Exception {
 		for (String invalid : List.of(body("VIDEO", "null", "\"MINT\"", "\"a\""),
 				body("OUTFIT", "null", "null", "\"a\""), body("OUTFIT", "[]", "null", "\"a\""),
+				body("OUTFIT", "{\"name\": \"a\\u0000\"}", "null", "null"),
 				body("OUTFIT", OUTFIT, "\"MINT\"", "\"a\""), body("TEXT_CARD", OUTFIT, "\"MINT\"", "\"a\""),
 				body("TEXT_CARD", "null", "\"PINK\"", "\"a\""), body("TEXT_CARD", "null", "null", "\"a\""), "{}",
 				"{\"type\": \"TEXT_CARD\", \"bgPreset\": \"MINT\", \"caption\": \"a\", \"topicId\": 7}")) {
 			expectError(create(invalid), 400, "INVALID_REQUEST");
 		}
-		for (String invalid : List.of("null", "\"\"", "\" \\n \"", "\"" + "😀".repeat(151) + "\"")) {
+		for (String invalid : List.of("null", "\"\"", "\" \\n \"", "\"a\\u0000b\"", "\"" + "😀".repeat(151) + "\"")) {
 			expectError(create(body("TEXT_CARD", "null", "\"MINT\"", invalid)), 400, "INVALID_TEXT");
 		}
 		expectError(create(body("OUTFIT", OUTFIT, "null", "\"\"")), 400, "INVALID_TEXT");
@@ -150,11 +162,13 @@ class PostApiTests {
 		create(textCard("😀".repeat(150))).andExpect(status().isOk());
 	}
 
-	private Callable<ResultActions> createAfter(CyclicBarrier start, String caption) {
-		return () -> {
-			start.await();
-			return create(textCard(caption));
-		};
+	private void waitForTwoBlockedRequests() {
+		long deadline = System.nanoTime() + 10_000_000_000L;
+		long blocked = 0;
+		while (blocked < 2 && System.nanoTime() < deadline) {
+			blocked = jdbc.queryForObject("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted", Long.class);
+		}
+		assertThat(blocked).isEqualTo(2);
 	}
 
 	private void expectSaved(ResultActions result, String type, String outfit, String bgPreset, String caption)
