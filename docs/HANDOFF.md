@@ -27,12 +27,22 @@
 - 한 저장소에 `backend/`와 `roblox/`를 함께 둔다
   - 이유: API와 로블록스 서버 코드를 한 PR에서 맞춰 바꿀 수 있다
 
+- 데이터 형식은 `docs/api.md`를 따른다. 바꿀 때는 양쪽 담당자가 모두 확인한다
+- DB 스키마는 Flyway로 관리한다. 머지된 마이그레이션 파일은 고치지 않고 새 번호로 추가한다
+- 백엔드 테스트는 Testcontainers의 `postgres:18-alpine`에서 실행한다. 로컬 `compose.yaml`과 RDS도 PostgreSQL 18로 맞춘다
+- 핸들 중복은 미리 조회하지 않고 DB의 `UNIQUE`로 막는다
+  - 이유: 조회와 저장 사이에 다른 유저가 먼저 저장할 수 있다
+- 역할: 화면 `minstouch`, 연결 `yongtrol`, 데이터 `MICcall2004`. 진행 상황은 GitHub 이슈로 관리한다
+
 ## 진행 상황
 - [x] 하네스 설치 (harness-init)
+- [x] 데이터 형식 합의 (#2)
+- [x] DB, 유저 등록 API, 핸들 저장 API (#3, #4, #5)
+- [ ] 개발용 AWS 배포 (#6): 배포 계획은 PR #16, 예산·리전·도메인·백업 기간 결정 대기
 
 ## 다음 작업
-1. `docs/sns_mvp.md` 7절 1단계: DB 테이블, `/api/users/sync`, `@handle` 온보딩
-2. `ViewportFrame` 코디 렌더링 성능 확인
+1. #6 결정 사항을 PR #16에 반영하고 머지한 뒤 배포
+2. #7~#11 완료 후 1단계 조립 (#12)
 
 ## 주의
 - 워커 실행: Herdr.app(GUI)에서는 `hc`(herdr-core CLI)를 쓴다. 사용법은 `hc --skill`.
@@ -40,3 +50,4 @@
   - 확인/지시/대기: `hc ls`, `hc read <이름>`, `hc send <이름> "..."`, `hc keys <이름> enter`, `hc wait --children all`
 - CI와 편집 후 훅은 백엔드만 테스트한다. Luau 코드는 Studio에서 직접 확인한다
 - 비공개 저장소이고 조직이 무료 플랜이라 `main` 보호 규칙이 없다. 직접 푸시하지 않는다
+- Colima를 쓰면 백엔드 테스트 전에 `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock`과 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`을 설정한다
