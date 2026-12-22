@@ -1,0 +1,32 @@
+package com.robloxsns;
+
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class PostController {
+
+	private final PostService posts;
+
+	PostController(PostService posts) {
+		this.posts = posts;
+	}
+
+	@PostMapping("/api/posts")
+	Post create(@RequestHeader("X-Roblox-User-Id") long userId, @RequestBody PostRequest request) {
+		return posts.create(userId, request);
+	}
+
+	@DeleteMapping("/api/posts/{id}")
+	Map<String, Object> delete(@RequestHeader("X-Roblox-User-Id") long userId, @PathVariable("id") long postId) {
+		posts.delete(userId, postId);
+		return Map.of();
+	}
+
+}

@@ -58,4 +58,8 @@ class UserRepository {
 		jdbc.update("UPDATE users SET bio = ?, last_text_submitted_at = now() WHERE roblox_user_id = ?", bio, userId);
 	}
 
+	void startTextCooldown(long userId) {
+		jdbc.update("UPDATE users SET last_text_submitted_at = now() WHERE roblox_user_id = ?", userId);
+	}
+
 }
