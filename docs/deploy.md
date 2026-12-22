@@ -26,7 +26,7 @@
 
 **추천은 A다.** 개발용이라 짧은 중단을 감수할 수 있고 비용이 가장 낮다. 같은 이미지를 쓰므로 출시 전에 B로 옮길 수 있다.
 
-App Runner는 2026-04-30부터 신규 고객을 받지 않아 제외했다([공지](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)).
+App Runner는 2026-04-30부터 신규 고객을 받지 않아 제외했다([공지](https://docs.aws.amazon.com/apprunner/latest/relnotes/relnotes.html)).
 
 ### 계산 근거
 
