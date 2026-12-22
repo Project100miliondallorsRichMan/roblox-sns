@@ -1,17 +1,18 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,6 +40,9 @@ class BioProfileTests {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private TransactionTemplate transaction;
 
 	@Value("${SERVER_SECRET}")
 	private String serverSecret;
@@ -64,7 +69,7 @@ class BioProfileTests {
 
 	@Test
 	void validatesRequestBeforeLookingUpUser() throws Exception {
-		for (String invalid : List.of("a".repeat(81), "😀".repeat(81), "a\\nb", "a\\rb", "a\\n")) {
+		for (String invalid : List.of("a".repeat(81), "😀".repeat(81), "a\\nb", "a\\rb", "a\\n", "a\\u0000b")) {
 			expectError(request(bio(invalid)), 400, "INVALID_TEXT");
 		}
 		expectError(request("{\"handle\": \"minsu_01\", \"bio\": \"\"}"), 400, "INVALID_REQUEST");
@@ -107,24 +112,31 @@ class BioProfileTests {
 	}
 
 	@Test
-	void savesOnlyOneOfTwoConcurrentBios() throws Exception {
+	void savesOnlyOneOfTwoBiosWaitingForSameUser() throws Exception {
 		insertUser("minsu_01", "ACTIVE");
-		CyclicBarrier start = new CyclicBarrier(2);
 
 		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-			Future<Integer> first = executor.submit(requestAfter(start, "first"));
-			Future<Integer> second = executor.submit(requestAfter(start, "second"));
+			List<Future<Integer>> responses = transaction.execute(tx -> {
+				jdbc.queryForMap("SELECT handle FROM users WHERE roblox_user_id = ? FOR UPDATE", USER_ID);
+				List<Future<Integer>> waiting = List.of(executor.submit(() -> statusOf("first")),
+						executor.submit(() -> statusOf("second")));
+				await().atMost(Duration.ofSeconds(10)).until(this::countWaitingLocks, count -> count == 2);
+				return waiting;
+			});
+			int first = responses.get(0).get(10, TimeUnit.SECONDS);
+			int second = responses.get(1).get(10, TimeUnit.SECONDS);
 
-			assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(200, 429);
-			assertThat(findUser()).containsEntry("bio", first.get() == 200 ? "first" : "second");
+			assertThat(List.of(first, second)).containsExactlyInAnyOrder(200, 429);
+			assertThat(findUser()).containsEntry("bio", first == 200 ? "first" : "second");
 		}
 	}
 
-	private Callable<Integer> requestAfter(CyclicBarrier start, String bio) {
-		return () -> {
-			start.await();
-			return request(bio(bio)).andReturn().getResponse().getStatus();
-		};
+	private int statusOf(String bio) throws Exception {
+		return request(bio(bio)).andReturn().getResponse().getStatus();
+	}
+
+	private long countWaitingLocks() {
+		return jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Long.class);
 	}
 
 	private void expectSaved(ResultActions result, String handleJson, String bioJson) throws Exception {

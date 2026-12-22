@@ -45,7 +45,7 @@ class ProfileService {
 
 	@Transactional
 	ProfileResponse changeBio(long userId, String bio) {
-		if (!bio.matches(".{0,80}")) {
+		if (!bio.matches(".{0,80}") || bio.indexOf('\0') >= 0) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TEXT");
 		}
 		HandleState current = lockActiveUser(userId);
