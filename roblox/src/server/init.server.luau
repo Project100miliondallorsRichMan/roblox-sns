@@ -1,8 +1,10 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local Backend = require(script.Backend)
+local Handle = require(script.Handle)
 local Registration = require(script.Registration)
 
 local registration = Registration.new({
@@ -12,6 +14,19 @@ local registration = Registration.new({
 		})
 	end,
 	wait = task.wait,
+	now = os.clock,
+})
+
+local handle = Handle.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	filter = function(text: string, userId: number)
+		return TextService:FilterStringAsync(text, userId):GetNonChatStringForBroadcastAsync()
+	end,
+	save = function(player: Player, value: string)
+		return Backend.request("PATCH", "/api/users/me/profile", player.UserId, { handle = value })
+	end,
 	now = os.clock,
 })
 
@@ -28,6 +43,17 @@ getMe.OnServerInvoke = function(player: Player)
 	return { ok = false, code = result.code }
 end
 getMe.Parent = remotes
+
+local setHandle = Instance.new("RemoteFunction")
+setHandle.Name = "SetHandle"
+setHandle.OnServerInvoke = function(player: Player, value: any)
+	local result = handle:set(player, value)
+	if result.ok then
+		return { ok = true, handle = result.data.handle }
+	end
+	return { ok = false, code = result.code }
+end
+setHandle.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 Players.PlayerAdded:Connect(function(player: Player)
@@ -35,6 +61,7 @@ Players.PlayerAdded:Connect(function(player: Player)
 end)
 Players.PlayerRemoving:Connect(function(player: Player)
 	registration:remove(player.UserId)
+	handle:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(registration.ensure, registration, player)
