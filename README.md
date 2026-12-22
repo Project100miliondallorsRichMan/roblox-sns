@@ -54,17 +54,18 @@ Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 �
 1. 최신 `main`에서 브랜치를 만듭니다.
 2. 작업하고 테스트를 통과시킨 뒤 푸시합니다.
 3. `main`으로 PR을 엽니다. 제목과 설명은 한국어로 씁니다.
-4. CI와 리뷰를 확인하고 머지합니다.
+4. CI를 통과하면 자동으로 머지됩니다.
 
 | 브랜치 | 용도 | 머지 |
 |---|---|---|
-| `feat/<이름>` | 기능 추가, 버그 수정 | 직접 |
-| `refactor/<이름>` | 구조 개선 | 직접 |
+| `feat/<이름>` | 기능 추가, 버그 수정 | CI 통과 시 자동 |
+| `refactor/<이름>` | 구조 개선 | CI 통과 시 자동 |
 | `docs/<이름>` | 문서 | CI 통과 시 자동 |
 | `chore/<이름>` | 설정, 잡무 | CI 통과 시 자동 |
 
 - `main`에 직접 푸시하지 않습니다. 보호 규칙이 없으므로 팀원이 직접 지켜야 합니다.
-- `backend/`, `roblox/`, `.github/`를 바꾼 PR은 브랜치 이름과 관계없이 자동 머지되지 않습니다.
+- 한 사람이 기능 하나를 화면부터 DB까지 맡습니다. 담당자는 `[기능]` 상위 이슈에 있습니다.
+- `docs/api.md`, DB 마이그레이션, 로그인·권한·데이터 삭제, `.github/` 변경은 draft PR로 올리고 팀원 한 명이 확인한 뒤 직접 머지합니다.
 - PR은 테스트를 제외하고 150줄 이하로 나눕니다.
 - 비밀키는 커밋하지 않습니다. 로블록스에서는 Secrets Store, 백엔드에서는 환경변수를 사용합니다.
 
@@ -75,7 +76,7 @@ Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 �
 - [AGENTS.md](AGENTS.md): 모든 에이전트의 공통 규칙
 - [CLAUDE.md](CLAUDE.md): 작업을 나누고 워커를 관리하는 리드의 규칙
 - [docs/HANDOFF.md](docs/HANDOFF.md): 결정 사항과 다음 작업
-- [docs/REVIEW.md](docs/REVIEW.md): PR 검수 기준
+- [docs/REVIEW.md](docs/REVIEW.md): PR을 만들기 전 검수 기준
 - [docs/ISSUES.md](docs/ISSUES.md): 작업 이슈 작성 기준
 
 파일을 수정했을 때 `backend/`에 커밋하지 않은 변경이 있으면 훅이 백엔드 테스트를 실행합니다.
