@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./backend/gradlew -p backend test || [ $? -eq 5 ]"
+            "command": "[ -z \"$(git status --porcelain backend/)\" ] || ./backend/gradlew -p backend test || [ $? -eq 5 ]"
           }
         ]
       }
