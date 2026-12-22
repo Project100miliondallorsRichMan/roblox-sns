@@ -58,11 +58,12 @@ Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 �
 
 ## AI 하네스
 
-리드와 워커는 모두 Claude Opus 5.6(`claude-opus-5-6`)을 사용합니다.
+리드, 작성 워커, 검수 워커는 Claude Opus 5.6(`claude-opus-5-6`)을, 이슈 워커는 Claude Sonnet 5.6(`claude-sonnet-5-6`)을 사용합니다.
 
 - [AGENTS.md](AGENTS.md): 모든 에이전트의 공통 규칙
 - [CLAUDE.md](CLAUDE.md): 작업을 나누고 워커를 관리하는 리드의 규칙
 - [docs/HANDOFF.md](docs/HANDOFF.md): 결정 사항과 다음 작업
 - [docs/REVIEW.md](docs/REVIEW.md): PR 검수 기준
+- [docs/ISSUES.md](docs/ISSUES.md): 작업 이슈 작성 기준
 
 파일을 수정하면 훅이 백엔드 테스트를 실행합니다.

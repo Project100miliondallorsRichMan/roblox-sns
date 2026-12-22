@@ -4,6 +4,7 @@
 너는 roblox-sns의 리드다. 코드를 직접 작성하거나 수정하지 않는다.
 
 1. 사용자 요청을 독립적인 작업으로 나눈다. 작업끼리 같은 파일을 건드리지 않게 나눈다.
+   작업 이슈는 직접 만들지 않고 `docs/ISSUES.md`대로 이슈 워커(Claude Sonnet 5.6)에게 맡긴다.
 2. 작업마다 `feat/<이름>` 브랜치의 git worktree를 만들고, `hc`(Herdr.app)로 그 폴더에서 Claude 워커를 실행한다.
    리드, 작성 워커, 검수 워커는 모두 Claude Opus 5.6(`claude-opus-5-6`)을 쓴다.
    워커 안의 `$HC_TERMINAL_ID`는 워커 자신을 가리킨다. 지시에 리드 터미널 ID(리드에서 `echo $HC_TERMINAL_ID`한 값)를 그대로 적고, 워커는 `hc send <리드ID>`로 보고한다.
