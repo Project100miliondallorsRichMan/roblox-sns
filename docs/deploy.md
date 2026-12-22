@@ -17,7 +17,7 @@
 
 | | A. EC2 1대 (추천) | B. Fargate + 로드밸런서 | C. B + 프라이빗 서브넷 |
 |---|---|---|---|
-| 구성 | EC2 `t4g.small`에서 Caddy와 백엔드 컨테이너 실행 | ECS Fargate(ARM) 0.5 vCPU/1GB 1개, ALB | B의 컨테이너를 프라이빗 서브넷에 두고 NAT Gateway 1개 사용 |
+| 구성 | EC2 `t4g.small` 호스트에 Caddy 설치, 백엔드는 컨테이너로 실행 | ECS Fargate(ARM) 0.5 vCPU/1GB 1개, ALB | B의 컨테이너를 프라이빗 서브넷에 두고 NAT Gateway 1개 사용 |
 | 월 비용 | **약 $42** | **약 $65** + LCU | **약 $109** + LCU, NAT 처리량 |
 | 장점 | 가장 싸고 구조가 단순함 | 서버 관리가 없고 무중단 교체 가능 | 컨테이너에 공인 IP가 없음 |
 | 단점 | 서버 1대가 멈추면 API도 멈춤. OS 패치를 직접 함 | 로드밸런서와 공인 IP 비용이 큼 | NAT Gateway만 월 $43 |
@@ -44,6 +44,8 @@ App Runner는 2026-04-30부터 신규 고객을 받지 않아 제외했다([공�
 | 공인 IPv4 | $0.005/시간, 개당 3.65 | | 1개 | 3개 (ALB 2, 컨테이너 1) | 3개 (ALB 2, NAT 1) |
 | **합계** | | | **42.13** | **65.43** | **108.50** |
 
+버지니아 A안(약 $32): [RDS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.csv) $0.016/시간과 gp3 $0.115/GB, [EC2](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.csv) $0.0168/시간과 EBS $0.08/GB, [공인 IPv4](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.csv) $0.005/시간, [ECR](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/us-east-1/index.csv) $0.10/GB, Route 53 $0.50.
+
 쓰는 만큼 더 나오는 비용:
 - 인터넷으로 나가는 데이터: 월 100GB까지 무료, 이후 $0.126/GB
 - 다른 AZ 사이 전송: 방향마다 $0.01/GB. EC2와 RDS를 같은 AZ에 두면 피할 수 있다
@@ -61,7 +63,7 @@ App Runner는 2026-04-30부터 신규 고객을 받지 않아 제외했다([공�
 
 ### 출처 (2026-12-22 확인)
 
-단가는 AWS 공개 가격 파일의 서울 리전 값이다: [EC2, EBS, NAT](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-northeast-2/index.csv)(200MB), [RDS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-northeast-2/index.csv), [Fargate](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/ap-northeast-2/index.csv), [ALB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-northeast-2/index.csv), [공인 IPv4](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/ap-northeast-2/index.csv), [ECR](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/ap-northeast-2/index.csv), [데이터 전송](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/ap-northeast-2/index.csv), [CloudWatch](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-northeast-2/index.csv), [Route 53](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRoute53/current/index.csv).
+단가는 AWS 공개 가격 파일의 서울 리전 값이다(버지니아 링크는 위 계산 근거에 있다): [EC2, EBS, NAT](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-northeast-2/index.csv)(200MB), [RDS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-northeast-2/index.csv), [Fargate](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/ap-northeast-2/index.csv), [ALB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-northeast-2/index.csv), [공인 IPv4](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/ap-northeast-2/index.csv), [ECR](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECR/current/ap-northeast-2/index.csv), [데이터 전송](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/ap-northeast-2/index.csv), [CloudWatch](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-northeast-2/index.csv), [Route 53](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRoute53/current/index.csv).
 읽기 쉬운 가격 페이지: [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [VPC](https://aws.amazon.com/vpc/pricing/).
 
 ## 네트워크 (A안)
@@ -98,7 +100,7 @@ Roblox 서버 → HTTPS 443 → EC2 (Caddy → 백엔드 8080) → 5432 → RDS
 6. **EC2:** `t4g.small`을 RDS와 같은 AZ에 만들고 탄력적 IP를 연결한다. IAM 역할에는 Session Manager, ECR 읽기, 해당 파라미터 읽기만 허용한다.
 7. **실행:** 비밀값을 root만 읽는 파일(`chmod 600`)에 쓰고 컨테이너를 실행한다.
    `docker run -d --restart unless-stopped --env-file <파일> -p 127.0.0.1:8080:8080 <이미지>`
-8. **HTTPS:** 도메인의 A 레코드를 탄력적 IP로 연결한다. Caddy에 도메인과 `reverse_proxy 127.0.0.1:8080`을 설정하면 인증서를 자동으로 발급하고 갱신한다.
+8. **HTTPS:** 도메인의 A 레코드를 탄력적 IP로 연결한다. EC2 호스트에 Caddy를 설치하고 도메인과 `reverse_proxy 127.0.0.1:8080`을 설정하면 인증서를 자동으로 발급하고 갱신한다.
 
 ## 배포 후 확인
 
