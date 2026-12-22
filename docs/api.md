@@ -71,7 +71,7 @@
 
 - 최초 설정에는 30일 제한과 60초 쿨타임을 적용하지 않고, `handle_changed_at`과 `last_text_submitted_at`도 기록하지 않습니다.
 - 현재 핸들과 같은 값을 보내면 아무것도 바꾸지 않고 `200`을 보냅니다.
-- 오류가 겹치면 `INVALID_HANDLE` → `USER_NOT_FOUND` → `HANDLE_CHANGE_LIMIT` → `TEXT_COOLDOWN` → `HANDLE_TAKEN` 순서로 먼저 해당하는 하나만 보냅니다.
+- 오류가 겹치면 `INVALID_HANDLE` 또는 `INVALID_TEXT` → `USER_NOT_FOUND` → `ACCOUNT_SUSPENDED` → `HANDLE_CHANGE_LIMIT` → `TEXT_COOLDOWN` → `HANDLE_TAKEN` 순서로 먼저 해당하는 하나만 보냅니다.
 - `bio`에 빈 문자열을 보내면 소개글을 지웁니다. 소개글을 정한 적이 없으면 응답의 `bio`는 `null`입니다.
 
 ### 게시물과 댓글 형식
@@ -114,6 +114,8 @@
 | `content` | 1~100자 |
 | `bio` | 0~80자, 줄바꿈 없음 |
 
+공백만 있는 `caption`과 `content`는 `INVALID_TEXT`입니다.
+
 ### 코디 형식 (잠정)
 
 `outfit`은 #11의 측정 결과에 따라 바뀔 수 있습니다. 로블록스 서버가 `HumanoidDescription`에서 읽어 만들고, 백엔드는 그대로 저장합니다.
@@ -130,7 +132,7 @@
 
 ### 조회 API
 
-목록은 `id`가 큰 순서(최신순)이고, `cursor`보다 `id`가 작은 항목을 보냅니다. 첫 페이지는 `cursor`를 뺍니다. `nextCursor`가 `null`이면 마지막 페이지입니다. 숨김 글과 숨김 댓글은 보내지 않습니다.
+목록은 `id`가 큰 순서(최신순)이고, `cursor`보다 `id`가 작은 항목을 보냅니다. 첫 페이지는 `cursor`를 뺍니다. `nextCursor`가 `null`이면 마지막 페이지입니다. 숨김 글과 숨김 댓글은 보내지 않습니다. `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
 
 | API | 쿼리 파라미터 | 응답 `200` |
 |---|---|---|
@@ -166,12 +168,14 @@
 | `POST /api/likes/batch` | `{ "likes": [{ "userId": 123, "postId": 101, "liked": true }] }` | `{}` |
 | `POST /api/likes/status` | `{ "items": [{ "userId": 123, "postId": 101 }] }` | `{ "liked": [{ "userId": 123, "postId": 101 }] }` |
 
+- 오류가 겹치면 `INVALID_REQUEST` 또는 `INVALID_TEXT` → `USER_NOT_FOUND` → `ACCOUNT_SUSPENDED` → `NOT_FOUND` → `TEXT_COOLDOWN` 순서로 먼저 해당하는 하나만 보냅니다.
+- 핸들이 없는 유저의 게시물과 댓글 작성은 `INVALID_REQUEST`로 거부합니다.
 - 게시물은 작성자만, 댓글은 댓글 작성자와 게시물 작성자만 삭제할 수 있습니다. 대상이 없거나 권한이 없으면 `NOT_FOUND`를 보냅니다.
 - 차단 관계인 유저의 글에 댓글을 쓰거나 그 유저를 팔로우하면 `NOT_FOUND`를 보냅니다.
 - 없는 주제와 아직 시작하지 않은 주제의 `topicId`, 자기 자신 팔로우는 `INVALID_REQUEST`입니다.
 - 게시물, 댓글, 소개글, 핸들 변경은 60초 쿨타임을 공유합니다. 저장에 성공했을 때만 시작하고, 글 없는 코디 발행은 제외합니다.
 - 팔로우와 좋아요는 같은 요청을 다시 보내도 결과가 같습니다.
-- `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다.
+- `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다. `likes`와 `items`는 각각 최대 1000개이고, 넘으면 `INVALID_REQUEST`입니다. 로블록스 서버는 1000개씩 나눠 보냅니다.
 
 ## 화면과 로블록스 서버
 
