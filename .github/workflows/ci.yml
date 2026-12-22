@@ -2,13 +2,13 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
-  test:
+  backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,23 +19,47 @@ jobs:
           cache: gradle
       - run: ./backend/gradlew -p backend test
 
-  auto-merge:
-    needs: test
-    if: github.event.pull_request.draft == false && (startsWith(github.head_ref, 'docs/') || startsWith(github.head_ref, 'chore/'))
+  roblox:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rojo and Lune
+        env:
+          GITHUB_PAT: ${{ github.token }}
+        run: |
+          curl --proto '=https' -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+          "$HOME/.rokit/bin/rokit" install --no-trust-check
+      - run: rojo build roblox/default.project.json --output "$RUNNER_TEMP/game.rbxl"
+      - name: Run Luau tests
+        run: |
+          for test in roblox/tests/*.luau; do
+            echo "== $test"
+            lune run "$test"
+          done
+
+  auto-merge:
+    needs: [backend, roblox]
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Auto-merge non-code PR
+      - name: Auto-merge unless a teammate must review
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
-          if printf '%s\n' "$changed" | grep -qE '^(backend|roblox|\.github)/'; then
-            echo "Skipping auto-merge: changes under code or .github/ detected."
+          changed=$(git -c core.quotePath=false diff --no-renames --name-only "origin/$BASE_REF...HEAD")
+          needs_review='^\.github/|^docs/api\.md$|^backend/src/main/resources/db/migration/|^backend/src/main/.*(Secret|Admin|Auth|Login|Session|Erasure|Webhook)'
+          if printf '%s\n' "$changed" | grep -E "$needs_review"; then
+            echo "Skipping auto-merge: a teammate must review the files above."
             exit 0
           fi
-          gh pr merge "$PR_NUMBER" --squash --delete-branch
+          gh pr merge "$PR_NUMBER" --squash --delete-branch --match-head-commit "$HEAD_SHA"
