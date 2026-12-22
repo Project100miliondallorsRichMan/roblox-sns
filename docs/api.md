@@ -33,7 +33,7 @@
 요청
 
 ```json
-{ "username": "blox_minsu", "displayName": "민수" }
+{ "username": "blox_minsu" }
 ```
 
 응답 `200`
@@ -63,7 +63,7 @@
 
 - 최초 설정에는 30일 제한과 60초 쿨타임을 적용하지 않고, `handle_changed_at`과 `last_text_submitted_at`도 기록하지 않습니다.
 - 현재 핸들과 같은 값을 보내면 아무것도 바꾸지 않고 `200`을 보냅니다.
-- 오류가 겹치면 `INVALID_HANDLE` → `HANDLE_CHANGE_LIMIT` → `TEXT_COOLDOWN` → `HANDLE_TAKEN` 순서로 먼저 해당하는 하나만 보냅니다.
+- 오류가 겹치면 `INVALID_HANDLE` → `USER_NOT_FOUND` → `HANDLE_CHANGE_LIMIT` → `TEXT_COOLDOWN` → `HANDLE_TAKEN` 순서로 먼저 해당하는 하나만 보냅니다.
 
 ## 화면과 로블록스 서버
 
@@ -81,7 +81,7 @@
 ```
 
 - `GetMe`의 성공 응답에 `handle`이 없으면(`nil`) 핸들 설정 화면을 보여줍니다.
-- `GetMe`는 유저 등록이 끝날 때까지 기다렸다가 응답합니다. 등록에 실패했으면 `SERVER_ERROR`를 보내고, 화면이 다시 호출하면 등록을 다시 시도합니다.
+- `GetMe`는 유저 등록이 끝날 때까지 기다렸다가 응답합니다. 등록에 실패했으면 `SERVER_ERROR`를 보내고, 실패하고 10초가 지난 뒤 화면이 다시 호출하면 등록을 다시 시도합니다. 10초 안에 호출하면 바로 `SERVER_ERROR`를 보냅니다.
 - 등록이 끝나지 않은 유저가 `SetHandle`을 호출하면 백엔드를 부르지 않고 `SERVER_ERROR`를 보냅니다.
 - `SetHandle`은 타입과 형식(`INVALID_HANDLE`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사한 뒤 백엔드를 호출합니다. 현재 핸들과 같으면 형식 검사 뒤 바로 성공을 보냅니다.
 - 로블록스 서버는 유저마다 요청을 하나씩만 처리하고 호출 간격을 제한합니다. 처리 중이거나 너무 빠른 요청에는 필터링과 백엔드 호출 없이 `SERVER_ERROR`를 보냅니다. 단, 등록 중에 온 `GetMe`는 진행 중인 등록 결과를 함께 기다립니다.
@@ -95,6 +95,7 @@
 | `HANDLE_CHANGE_LIMIT` | 30일 안에 다시 변경 | 429 | O |
 | `TEXT_COOLDOWN` | 60초 안에 다시 작성 | 429 | O |
 | `TEXT_FILTERED` | 필터링 결과가 원문과 다름 | 없음, 로블록스 서버가 판단 | O |
+| `USER_NOT_FOUND` | 등록되지 않은 유저의 프로필 수정 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `UNAUTHORIZED` | 비밀키가 없거나 틀림 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `SERVER_ERROR` | 백엔드 장애, 응답 없음, 필터링 호출 실패, 등록 전 요청, 너무 빠른 요청 | 500 | O |
 
