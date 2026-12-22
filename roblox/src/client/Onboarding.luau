@@ -78,8 +78,8 @@ function Onboarding.start(app: ScreenGui, remotes: Folder): ()
 
 		errorLabel.Text = Handle.messageFor(response.code)
 		handleInput.TextEditable = true
-		task.wait(SAVE_DELAY_SECONDS)
 		saveButton.Text = "저장"
+		task.wait(SAVE_DELAY_SECONDS)
 		saveButton.Interactable = true
 	end
 
