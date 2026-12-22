@@ -28,6 +28,14 @@
   - 이유: API와 로블록스 서버 코드를 한 PR에서 맞춰 바꿀 수 있다
 
 - 데이터 형식은 `docs/api.md`를 따른다. 바꿀 때는 양쪽 담당자가 모두 확인한다
+- 공유 콘텐츠가 제한된 유저는 읽기만 허용한다. 정책 확인에 실패해도 제한한다 (#80)
+  - 이유: 유저가 만든 글을 남에게 보여주는 기능은 `IsContentSharingAllowed`를 지켜야 한다. 규칙을 하나로 두면 단순하다
+- 필터링에 걸린 글은 `###`로 바꿔 저장하지 않고 거부한다 (#80)
+  - 이유: 유저가 바로 고쳐 쓸 수 있다
+- 프로필은 유저끼리 캐시를 공유하지 않는다 (#80)
+  - 이유: `isFollowing`을 따로 조회하는 것보다 HTTP 요청이 적다. #55에서 요청 수를 확인한다
+- 로블록스 서버는 유저와 Remote마다 요청을 하나씩 처리한다(`SetLike` 제외) (#80)
+  - 이유: 유저마다 하나씩만 처리하면 피드를 불러오는 동안 다른 요청이 거부된다
 - DB 스키마는 Flyway로 관리한다. 머지된 마이그레이션 파일은 고치지 않고 새 번호로 추가한다
 - 백엔드 테스트는 Testcontainers의 `postgres:18-alpine`에서 실행한다. 로컬 `compose.yaml`과 RDS도 PostgreSQL 18로 맞춘다
 - 핸들 중복은 미리 조회하지 않고 DB의 `UNIQUE`로 막는다
@@ -38,17 +46,25 @@
 - [x] 하네스 설치 (harness-init)
 - [x] 데이터 형식 합의 (#2)
 - [x] DB, 유저 등록 API, 핸들 저장 API (#3, #4, #5)
+- [x] 백엔드 호출과 유저 등록, 핸들 검증과 필터링 (#7, #8)
+- [x] 풀스크린 UI 틀과 핸들 설정 화면 머지 (#74, #75, #78)
+- [x] Studio에서 예시 응답으로 접속부터 핸들 저장까지 확인 (#12 댓글)
+- [x] 2단계 데이터 형식 머지 (#80). 코디 형식(`outfit`)은 잠정이며 #11 측정 후 별도 PR로 맞춘다
+- [ ] 요청 한도 관리는 머지(#79), 공유 콘텐츠 정책 확인은 PR 검토 중 (#28)
 - [ ] 개발용 AWS 배포 (#6): 구성은 `docs/deploy.md`에 확정, AWS 리소스는 아직 없음
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
 1. #6 배포: AWS CLI 로그인 후 `docs/deploy.md` 순서대로 진행
-2. #7~#11 완료 후 1단계 조립 (#12)
+2. #6 완료 후 `Backend.luau`의 `BASE_URL`을 설정하고 1단계 조립 (#12)
+3. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
+4. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
+5. #28 머지 후 #29, #30
 
 ## 주의
 - 워커 실행: Herdr.app(GUI)에서는 `hc`(herdr-core CLI)를 쓴다. 사용법은 `hc --skill`.
   - 실행: CLAUDE.md 2번의 명령
   - 확인/지시/대기: `hc ls`, `hc read <이름>`, `hc send <이름> "..."`, `hc keys <이름> enter`, `hc wait --children all`
-- CI와 편집 후 훅은 백엔드만 테스트한다. Luau 코드는 Studio에서 직접 확인한다
+- CI와 편집 후 훅은 백엔드만 테스트한다. Luau 코드는 `lune run roblox/tests/<이름>.luau`와 Studio에서 직접 확인한다
 - 비공개 저장소이고 조직이 무료 플랜이라 `main` 보호 규칙이 없다. 직접 푸시하지 않는다
 - Colima를 쓰면 백엔드 테스트 전에 `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock`과 `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`을 설정한다
