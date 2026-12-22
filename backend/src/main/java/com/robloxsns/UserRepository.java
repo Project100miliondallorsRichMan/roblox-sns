@@ -1,6 +1,7 @@
 package com.robloxsns;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -28,6 +29,27 @@ class UserRepository {
 				UNION
 				SELECT blocker_id FROM user_blocks WHERE blocked_id = ?
 				""", Long.class, userId, userId);
+	}
+
+	Optional<HandleState> lockHandleState(long userId) {
+		return jdbc.query("""
+				SELECT handle,
+				    handle_changed_at > now() - interval '30 days' AS change_limited,
+				    last_text_submitted_at > now() - interval '60 seconds' AS cooling_down
+				FROM users WHERE roblox_user_id = ? FOR UPDATE
+				""", (rs, row) -> new HandleState(rs.getString("handle"), rs.getBoolean("change_limited"),
+				rs.getBoolean("cooling_down")), userId).stream().findFirst();
+	}
+
+	void setFirstHandle(long userId, String handle) {
+		jdbc.update("UPDATE users SET handle = ? WHERE roblox_user_id = ?", handle, userId);
+	}
+
+	void replaceHandle(long userId, String handle) {
+		jdbc.update("""
+				UPDATE users SET handle = ?, handle_changed_at = now(), last_text_submitted_at = now()
+				WHERE roblox_user_id = ?
+				""", handle, userId);
 	}
 
 }
