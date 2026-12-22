@@ -4,12 +4,18 @@ local RunService = game:GetService("RunService")
 
 local BASE_URL = ""
 local TIMEOUT_SECONDS = 5
+local FORWARDED_CODES = {
+	INVALID_HANDLE = true,
+	HANDLE_TAKEN = true,
+	HANDLE_CHANGE_LIMIT = true,
+	TEXT_COOLDOWN = true,
+}
 
 export type Result = { ok: boolean, data: any?, code: string? }
 
 local Backend = {}
 
-local function send(method: string, path: string, userId: number, body: { [string]: any }): any
+local function send(method: string, path: string, userId: number, body: { [string]: any }): Result
 	assert(BASE_URL ~= "", "백엔드 주소가 설정되지 않았습니다")
 	local response = HttpService:RequestAsync({
 		Url = BASE_URL .. path,
@@ -22,19 +28,22 @@ local function send(method: string, path: string, userId: number, body: { [strin
 		Body = HttpService:JSONEncode(body),
 		Timeout = TIMEOUT_SECONDS,
 	} :: any)
-	assert(response.Success, `HTTP {response.StatusCode}`)
-	local data = HttpService:JSONDecode(response.Body)
-	assert(type(data) == "table", "응답 본문이 객체가 아닙니다")
-	return data
+	local decoded, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
+	assert(decoded and type(data) == "table", `HTTP {response.StatusCode}: 응답 본문이 객체가 아닙니다`)
+	if response.Success then
+		return { ok = true, data = data }
+	end
+	assert(FORWARDED_CODES[data.code], `HTTP {response.StatusCode} {data.code}`)
+	return { ok = false, code = data.code }
 end
 
 function Backend.request(method: string, path: string, userId: number, body: { [string]: any }): Result
 	if BASE_URL == "" and RunService:IsStudio() then
-		return { ok = true, data = { hiddenUserIds = {} } }
+		return { ok = true, data = { handle = body.handle, hiddenUserIds = {} } }
 	end
 	local succeeded, result = pcall(send, method, path, userId, body)
 	if succeeded then
-		return { ok = true, data = result }
+		return result
 	end
 	warn(`백엔드 호출 실패: {method} {path} {result}`)
 	return { ok = false, code = "SERVER_ERROR" }
