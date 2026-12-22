@@ -9,7 +9,6 @@ local registration = Registration.new({
 	sync = function(player: Player)
 		return Backend.request("POST", "/api/users/sync", player.UserId, {
 			username = player.Name,
-			displayName = player.DisplayName,
 		})
 	end,
 	wait = task.wait,
