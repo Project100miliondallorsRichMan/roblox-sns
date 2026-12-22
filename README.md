@@ -2,4 +2,67 @@
 
 매일 바뀌는 주제로 아바타 코디와 텍스트 카드를 공유하는 로블록스 풀스크린 SNS
 
-기획서: [docs/sns_mvp.md](docs/sns_mvp.md)
+16세 이상을 대상으로 하며, 3D 월드 없이 접속하자마자 피드가 열립니다. 기능 범위, DB, API, 로드맵은 [기획서](docs/sns_mvp.md)에 있습니다.
+
+> 현재는 초기 뼈대 단계입니다. 구현된 기능은 아직 없습니다.
+
+## 구조
+
+```text
+backend/   Spring Boot REST API (Java 21)
+roblox/    Rojo 프로젝트 (Luau)
+docs/      기획서, 인수인계, 검수 지시서
+```
+
+로블록스 서버가 유저 요청을 검증한 뒤 백엔드를 호출합니다. 클라이언트는 백엔드에 직접 접근하지 않습니다. DB는 PostgreSQL을 사용할 예정이며 아직 연결하지 않았습니다.
+
+## 시작하기
+
+### 백엔드
+
+Java 21이 필요합니다.
+
+```bash
+./backend/gradlew -p backend test
+./backend/gradlew -p backend bootRun
+```
+
+### 로블록스
+
+[Rojo](https://rojo.space/docs/v7/getting-started/installation/) CLI와 Studio 플러그인이 필요합니다.
+
+```bash
+rojo serve roblox/default.project.json
+```
+
+Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 만들고 Git에는 스크립트만 저장합니다. UI 작업을 마치면 `.rbxl` 파일을 팀 공유 저장소에 백업합니다.
+
+## 작업 방식 (GitHub Flow)
+
+1. 최신 `main`에서 브랜치를 만듭니다.
+2. 작업하고 테스트를 통과시킨 뒤 푸시합니다.
+3. `main`으로 PR을 엽니다. 제목과 설명은 한국어로 씁니다.
+4. CI와 리뷰를 확인하고 머지합니다.
+
+| 브랜치 | 용도 | 머지 |
+|---|---|---|
+| `feat/<이름>` | 기능 추가, 버그 수정 | 직접 |
+| `refactor/<이름>` | 구조 개선 | 직접 |
+| `docs/<이름>` | 문서 | CI 통과 시 자동 |
+| `chore/<이름>` | 설정, 잡무 | CI 통과 시 자동 |
+
+- `main`에 직접 푸시하지 않습니다. 보호 규칙이 없으므로 팀원이 직접 지켜야 합니다.
+- `backend/`, `roblox/`, `.github/`를 바꾼 PR은 브랜치 이름과 관계없이 자동 머지되지 않습니다.
+- PR은 테스트를 제외하고 150줄 이하로 나눕니다.
+- 비밀키는 커밋하지 않습니다. 로블록스에서는 Secrets Store, 백엔드에서는 환경변수를 사용합니다.
+
+## AI 하네스
+
+리드와 워커는 모두 Claude Opus 5.6(`claude-opus-5-6`)을 사용합니다.
+
+- [AGENTS.md](AGENTS.md): 모든 에이전트의 공통 규칙
+- [CLAUDE.md](CLAUDE.md): 작업을 나누고 워커를 관리하는 리드의 규칙
+- [docs/HANDOFF.md](docs/HANDOFF.md): 결정 사항과 다음 작업
+- [docs/REVIEW.md](docs/REVIEW.md): PR 검수 기준
+
+파일을 수정하면 훅이 백엔드 테스트를 실행합니다.
