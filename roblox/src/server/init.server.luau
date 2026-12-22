@@ -1,10 +1,12 @@
 --!strict
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Backend = require(script.Backend)
 local Handle = require(script.Handle)
+local Policy = require(script.Policy)
 local Registration = require(script.Registration)
 
 local registration = Registration.new({
@@ -16,6 +18,22 @@ local registration = Registration.new({
 	wait = task.wait,
 	now = os.clock,
 })
+
+local policies = Registration.new({
+	sync = function(player: Player)
+		local succeeded, info = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if not succeeded then
+			warn(`정책 확인 실패: {info}`)
+		end
+		return { ok = succeeded, data = info }
+	end,
+	wait = task.wait,
+	now = os.clock,
+})
+
+local function accessFor(player: Player)
+	return Policy.read(if player.Parent then policies:ensure(player) else { ok = false })
+end
 
 local handle = Handle.new({
 	get = function(userId: number)
@@ -38,7 +56,13 @@ getMe.Name = "GetMe"
 getMe.OnServerInvoke = function(player: Player)
 	local result = if player.Parent then registration:ensure(player) else { ok = false, code = "SERVER_ERROR" }
 	if result.ok then
-		return { ok = true, handle = result.data.handle }
+		local access = accessFor(player)
+		return {
+			ok = true,
+			handle = result.data.handle,
+			canShareContent = access.canShareContent,
+			canLoadEndlessly = access.canLoadEndlessly,
+		}
 	end
 	return { ok = false, code = result.code }
 end
@@ -46,23 +70,29 @@ getMe.Parent = remotes
 
 local setHandle = Instance.new("RemoteFunction")
 setHandle.Name = "SetHandle"
-setHandle.OnServerInvoke = function(player: Player, value: any)
+setHandle.OnServerInvoke = Policy.guard(function(player: Player)
+	return accessFor(player).canShareContent
+end, function(player: Player, value: any)
 	local result = handle:set(player, value)
 	if result.ok then
 		return { ok = true, handle = result.data.handle }
 	end
 	return { ok = false, code = result.code }
-end
+end)
 setHandle.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
-Players.PlayerAdded:Connect(function(player: Player)
+local function onPlayerAdded(player: Player)
+	task.spawn(policies.ensure, policies, player)
 	registration:ensure(player)
-end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(function(player: Player)
 	registration:remove(player.UserId)
+	policies:remove(player.UserId)
 	handle:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
-	task.spawn(registration.ensure, registration, player)
+	task.spawn(onPlayerAdded, player)
 end
