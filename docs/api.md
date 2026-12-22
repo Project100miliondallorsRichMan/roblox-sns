@@ -2,7 +2,7 @@
 
 화면, 로블록스 서버, 백엔드가 주고받는 형식입니다. 바꿀 때는 양쪽 담당자가 모두 확인합니다.
 
-현재 범위는 1단계의 유저 등록과 핸들 설정입니다.
+현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제)입니다.
 
 ## 백엔드 API
 
@@ -17,6 +17,10 @@
 | `X-Roblox-User-Id` | 서버가 `player.UserId`로 채운 값을 문자열로 보냄. 클라이언트가 보낸 값은 쓰지 않음 |
 
 유저 ID는 32비트 범위를 넘으므로 백엔드는 `long`과 `BIGINT`를 사용합니다.
+
+- `GET` 요청에는 본문이 없습니다. 보내는 값은 쿼리 파라미터입니다.
+- 돌려줄 값이 없는 성공 응답도 `200`과 `{}`를 보냅니다. 로블록스 서버는 본문이 JSON 객체가 아니면 실패로 처리합니다.
+- 본문의 `userId`도 로블록스 서버가 `player.UserId`로만 채웁니다.
 
 ### 오류 응답
 
@@ -47,7 +51,7 @@
 
 ### `PATCH /api/users/me/profile`
 
-핸들을 처음 정하거나 바꿉니다. 핸들 형식은 `^[a-z0-9_.]{3,20}$`입니다.
+핸들을 처음 정하거나 바꾸고, 소개글(`bio`)을 수정합니다. 한 번에 하나만 보냅니다. 핸들 형식은 `^[a-z0-9_.]{3,20}$`입니다.
 
 요청
 
@@ -55,15 +59,119 @@
 { "handle": "minsu_01" }
 ```
 
+```json
+{ "bio": "코디 기록장" }
+```
+
 응답 `200`
 
 ```json
-{ "handle": "minsu_01" }
+{ "handle": "minsu_01", "bio": "코디 기록장" }
 ```
 
 - 최초 설정에는 30일 제한과 60초 쿨타임을 적용하지 않고, `handle_changed_at`과 `last_text_submitted_at`도 기록하지 않습니다.
 - 현재 핸들과 같은 값을 보내면 아무것도 바꾸지 않고 `200`을 보냅니다.
 - 오류가 겹치면 `INVALID_HANDLE` → `USER_NOT_FOUND` → `HANDLE_CHANGE_LIMIT` → `TEXT_COOLDOWN` → `HANDLE_TAKEN` 순서로 먼저 해당하는 하나만 보냅니다.
+- `bio`에 빈 문자열을 보내면 소개글을 지웁니다. 소개글을 정한 적이 없으면 응답의 `bio`는 `null`입니다.
+
+### 게시물과 댓글 형식
+
+게시물(`Post`)
+
+```json
+{
+  "id": 101,
+  "authorId": 123,
+  "authorHandle": "minsu_01",
+  "type": "TEXT_CARD",
+  "outfit": null,
+  "bgPreset": "MINT",
+  "caption": "오늘은 초록",
+  "topicId": 7,
+  "likeCount": 3,
+  "commentCount": 1,
+  "createdAt": 1766448000
+}
+```
+
+- `type`: `OUTFIT`이면 `outfit`이 있고 `bgPreset`은 `null`입니다. `TEXT_CARD`는 반대입니다.
+- `bgPreset`: `CORAL`, `AMBER`, `MINT`, `SKY`, `LAVENDER`, `CHARCOAL`. 실제 색은 화면이 정합니다.
+- `caption`: 카드의 중앙 텍스트와 코디 설명에 함께 씁니다. 텍스트 카드는 필수이고, 코디는 `null`일 수 있습니다.
+- `topicId`: 주제에 참여하지 않은 글은 `null`입니다.
+- `createdAt`: 초 단위 Unix 시각입니다.
+
+댓글(`Comment`)
+
+```json
+{ "id": 55, "authorId": 123, "authorHandle": "minsu_01", "content": "예뻐요", "createdAt": 1766448000 }
+```
+
+글자 수는 코드 포인트로 셉니다(Luau `utf8.len`, Java `codePointCount`).
+
+| 값 | 길이 |
+|---|---|
+| `caption` | 1~150자 |
+| `content` | 1~100자 |
+| `bio` | 0~80자, 줄바꿈 없음 |
+
+### 코디 형식 (잠정)
+
+`outfit`은 #11의 측정 결과에 따라 바뀔 수 있습니다. 로블록스 서버가 `HumanoidDescription`에서 읽어 만들고, 백엔드는 그대로 저장합니다.
+
+```json
+{
+  "scales": { "HeightScale": 1, "WidthScale": 1, "DepthScale": 1, "HeadScale": 1, "BodyTypeScale": 0.3, "ProportionScale": 0 },
+  "bodyParts": { "Head": 0, "Face": 0, "Torso": 0, "LeftArm": 0, "RightArm": 0, "LeftLeg": 0, "RightLeg": 0 },
+  "colors": { "HeadColor": "F5CD30", "TorsoColor": "F5CD30", "LeftArmColor": "F5CD30", "RightArmColor": "F5CD30", "LeftLegColor": "F5CD30", "RightLegColor": "F5CD30" },
+  "clothes": { "Shirt": 0, "Pants": 0, "GraphicTShirt": 0 },
+  "accessories": [{ "assetId": 1, "type": "Hat", "isLayered": false, "order": null, "puffiness": null }]
+}
+```
+
+### 조회 API
+
+목록은 `id`가 큰 순서(최신순)이고, `cursor`보다 `id`가 작은 항목을 보냅니다. 첫 페이지는 `cursor`를 뺍니다. `nextCursor`가 `null`이면 마지막 페이지입니다. 숨김 글과 숨김 댓글은 보내지 않습니다.
+
+| API | 쿼리 파라미터 | 응답 `200` |
+|---|---|---|
+| `GET /api/topics/today` | 없음 | `{ "topic": { "id": 7, "title": "초록색 코디" } }`, 없으면 `{ "topic": null }` |
+| `GET /api/posts` | `tab`, `cursor`, `limit`(기본 10), `topicId` | `{ "posts": [Post], "nextCursor": 92 }` |
+| `GET /api/posts/{id}/comments` | `cursor`, `limit`(기본 20) | `{ "comments": [Comment], "nextCursor": null }` |
+| `GET /api/users/{handle}` | `cursor`, `limit`(기본 12) | 아래 프로필 |
+
+```json
+{
+  "userId": 123, "handle": "minsu_01", "bio": null,
+  "postCount": 12, "followerCount": 30, "followingCount": 5,
+  "isFollowing": false,
+  "posts": [], "nextCursor": null
+}
+```
+
+- `tab=ALL`과 댓글은 모든 유저에게 같은 결과를 보냅니다. `tab=FOLLOWING`은 요청 유저가 팔로우한 유저의 글만 보내고 차단까지 적용합니다.
+- `topicId`는 `tab=ALL`에만 씁니다.
+- 좋아요 여부는 게시물에 넣지 않고 `POST /api/likes/status`로 따로 조회합니다.
+- 프로필은 `isFollowing`이 보는 유저마다 다르므로 유저끼리 캐시를 공유하지 않습니다.
+
+### 작성·삭제 API
+
+| API | 요청 | 응답 `200` |
+|---|---|---|
+| `POST /api/posts` | `{ "type", "outfit", "bgPreset", "caption", "topicId" }` | `Post` |
+| `DELETE /api/posts/{id}` | 없음 | `{}` |
+| `POST /api/posts/{id}/comments` | `{ "content" }` | `Comment` |
+| `DELETE /api/comments/{id}` | 없음 | `{}` |
+| `PUT /api/users/{id}/follow` | 없음 | `{}` |
+| `DELETE /api/users/{id}/follow` | 없음 | `{}` |
+| `POST /api/likes/batch` | `{ "likes": [{ "userId": 123, "postId": 101, "liked": true }] }` | `{}` |
+| `POST /api/likes/status` | `{ "items": [{ "userId": 123, "postId": 101 }] }` | `{ "liked": [{ "userId": 123, "postId": 101 }] }` |
+
+- 게시물은 작성자만, 댓글은 댓글 작성자와 게시물 작성자만 삭제할 수 있습니다. 대상이 없거나 권한이 없으면 `NOT_FOUND`를 보냅니다.
+- 차단 관계인 유저의 글에 댓글을 쓰거나 그 유저를 팔로우하면 `NOT_FOUND`를 보냅니다.
+- 없는 주제와 아직 시작하지 않은 주제의 `topicId`, 자기 자신 팔로우는 `INVALID_REQUEST`입니다.
+- 게시물, 댓글, 소개글, 핸들 변경은 60초 쿨타임을 공유합니다. 저장에 성공했을 때만 시작하고, 글 없는 코디 발행은 제외합니다.
+- 팔로우와 좋아요는 같은 요청을 다시 보내도 결과가 같습니다.
+- `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다.
 
 ## 화면과 로블록스 서버
 
@@ -71,20 +179,43 @@
 
 | 이름 | 보내는 값 | 성공 응답 |
 |---|---|---|
-| `GetMe` | 없음 | `{ ok = true, handle = "minsu_01" }` |
+| `GetMe` | 없음 | `{ ok = true, handle = "minsu_01", canShareContent = true, canLoadEndlessly = true }` |
 | `SetHandle` | `handle: string` | `{ ok = true, handle = "minsu_01" }` |
+| `SetBio` | `bio: string` | `{ ok = true, bio = "코디 기록장" }` |
+| `GetTopic` | 없음 | `{ ok = true, topic = { id, title } }` |
+| `GetFeed` | `{ tab, topicId, cursor }` | `{ ok = true, posts, nextCursor }` |
+| `CreatePost` | `{ type, bgPreset, caption, topicId }` | `{ ok = true, post }` |
+| `DeletePost` | `postId: number` | `{ ok = true }` |
+| `SetLike` | `postId: number, liked: boolean` | `{ ok = true }` |
+| `GetComments` | `postId: number, cursor: number?` | `{ ok = true, comments, nextCursor }` |
+| `CreateComment` | `postId: number, content: string` | `{ ok = true, comment }` |
+| `DeleteComment` | `commentId: number` | `{ ok = true }` |
+| `GetProfile` | `handle: string, cursor: number?` | `{ ok = true, profile }` |
+| `SetFollow` | `userId: number, following: boolean` | `{ ok = true }` |
 
-실패하면 두 함수 모두 아래처럼 응답합니다.
+실패하면 모든 함수가 아래처럼 응답합니다.
 
 ```lua
 { ok = false, code = "HANDLE_TAKEN" }
 ```
 
-- `GetMe`의 성공 응답에 `handle`이 없으면(`nil`) 핸들 설정 화면을 보여줍니다.
+- `GetMe`의 성공 응답에 `handle`이 없고(`nil`) `canShareContent`가 `true`이면 핸들 설정 화면을 보여줍니다.
 - `GetMe`는 유저 등록이 끝날 때까지 기다렸다가 응답합니다. 등록에 실패했으면 `SERVER_ERROR`를 보내고, 실패하고 10초가 지난 뒤 화면이 다시 호출하면 등록을 다시 시도합니다. 10초 안에 호출하면 바로 `SERVER_ERROR`를 보냅니다.
 - 등록이 끝나지 않은 유저가 `SetHandle`을 호출하면 백엔드를 부르지 않고 `SERVER_ERROR`를 보냅니다.
 - `SetHandle`은 타입과 형식(`INVALID_HANDLE`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사한 뒤 백엔드를 호출합니다. 현재 핸들과 같으면 형식 검사 뒤 바로 성공을 보냅니다. 로블록스 서버의 쿨타임 검사는 게시물 작성(#29)과 함께 적용하며, 그 전에는 백엔드만 검사합니다.
-- 로블록스 서버는 유저마다 요청을 하나씩만 처리하고, `SetHandle`은 이전 응답 후 2초가 지나야 다시 처리합니다. 처리 중이거나 너무 빠른 요청에는 필터링과 백엔드 호출 없이 `SERVER_ERROR`를 보냅니다. 단, 등록 중에 온 `GetMe`는 진행 중인 등록 결과를 함께 기다립니다.
+- 로블록스 서버는 유저와 Remote마다 요청을 하나씩만 처리하고(`SetLike`는 제외), `SetHandle`은 이전 응답 후 2초가 지나야 다시 처리합니다. 처리 중이거나 너무 빠른 요청에는 필터링과 백엔드 호출 없이 `SERVER_ERROR`를 보냅니다. 단, 등록 중에 온 `GetMe`는 진행 중인 등록 결과를 함께 기다립니다.
+- 백엔드의 `null`은 화면에 `nil`로 전달됩니다. 게시물, 댓글, 프로필의 필드는 백엔드와 같고, 게시물에만 보는 유저의 `liked: boolean`을 더합니다.
+- 코디 정보는 로블록스 서버가 직접 읽습니다. `SetFollow`의 `userId`는 팔로우할 상대이며, 요청한 유저는 항상 `player.UserId`로 정합니다.
+- 로블록스 서버는 `hiddenUserIds`에 있는 유저의 글과 댓글을 빼고 보내며, 그 유저의 프로필은 `NOT_FOUND`로 응답합니다. 그래서 `posts`와 `comments`가 비어 있어도 다음 페이지가 있을 수 있습니다. 화면은 `nextCursor`로만 끝을 판단합니다.
+- `SetLike`의 성공은 저장 완료가 아니라 접수입니다. 로블록스 서버가 5초 단위로 모아 보냅니다.
+- 텍스트는 길이(`INVALID_TEXT`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사합니다. 필터링 결과가 원문과 다르면 `###`로 바꿔 저장하지 않고 거부합니다.
+
+### 정책 제한
+
+`PolicyService`의 값으로 정하며, 확인에 실패하면 둘 다 `false`로 처리합니다.
+
+- `canShareContent`(`IsContentSharingAllowed`)가 `false`이면 읽기만 할 수 있습니다. 핸들 설정 없이 피드를 보여주고, 이름이 `Create`, `Set`으로 시작하는 Remote는 `CONTENT_SHARING_NOT_ALLOWED`를 보냅니다. 이미 쓴 글과 댓글의 삭제는 허용합니다.
+- `canLoadEndlessly`(`IsEndlessContentLoadAllowed`)가 `false`이면 화면은 자동으로 이어 불러오지 않고 "더 보기" 버튼을 보여줍니다.
 
 ## 오류 코드
 
@@ -95,7 +226,12 @@
 | `HANDLE_CHANGE_LIMIT` | 30일 안에 다시 변경 | 429 | O |
 | `TEXT_COOLDOWN` | 60초 안에 다시 작성 | 429 | O |
 | `TEXT_FILTERED` | 필터링 결과가 원문과 다름 | 없음, 로블록스 서버가 판단 | O |
-| `USER_NOT_FOUND` | 등록되지 않은 유저의 프로필 수정 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `INVALID_TEXT` | 글이 비었거나 길이 제한을 넘음 | 400 | O |
+| `NOT_FOUND` | 대상이 없거나 권한이 없음 | 404 | O |
+| `ACCOUNT_SUSPENDED` | 정지된 유저의 작성, 팔로우, 프로필 수정 | 403 | O |
+| `CONTENT_SHARING_NOT_ALLOWED` | 공유 콘텐츠가 제한된 유저 | 없음, 로블록스 서버가 판단 | O |
+| `INVALID_REQUEST` | 그 밖의 잘못된 값 | 400 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `UNAUTHORIZED` | 비밀키가 없거나 틀림 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `SERVER_ERROR` | 백엔드 장애, 응답 없음, 필터링 호출 실패, 등록 전 요청, 너무 빠른 요청 | 500 | O |
 
