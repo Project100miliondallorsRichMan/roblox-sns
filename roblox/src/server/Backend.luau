@@ -2,6 +2,8 @@
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
+local Budget = require(script.Parent.Budget)
+
 local BASE_URL = ""
 local TIMEOUT_SECONDS = 5
 local FORWARDED_CODES = {
@@ -14,6 +16,7 @@ local FORWARDED_CODES = {
 export type Result = { ok: boolean, data: any?, code: string? }
 
 local Backend = {}
+local budget = Budget.new({ wait = task.wait, now = os.clock })
 
 local function send(method: string, path: string, userId: number, body: { [string]: any }): Result
 	assert(BASE_URL ~= "", "백엔드 주소가 설정되지 않았습니다")
@@ -37,9 +40,19 @@ local function send(method: string, path: string, userId: number, body: { [strin
 	return { ok = false, code = data.code }
 end
 
-function Backend.request(method: string, path: string, userId: number, body: { [string]: any }): Result
+function Backend.request(
+	method: string,
+	path: string,
+	userId: number,
+	body: { [string]: any },
+	canWait: boolean?
+): Result
 	if BASE_URL == "" and RunService:IsStudio() then
 		return { ok = true, data = { handle = body.handle, hiddenUserIds = {} } }
+	end
+	if not budget:acquire(canWait == true) then
+		warn(`요청 한도 초과: {method} {path} 최근 1분 {budget:count()}회`)
+		return { ok = false, code = "SERVER_ERROR" }
 	end
 	local succeeded, result = pcall(send, method, path, userId, body)
 	if succeeded then
