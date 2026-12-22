@@ -1,0 +1,11 @@
+.git*
+.gradle
+.idea
+.vscode
+.env
+.env.*
+build
+bin
+out
+Dockerfile
+.dockerignore
