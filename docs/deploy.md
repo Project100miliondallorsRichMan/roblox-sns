@@ -24,7 +24,7 @@ Roblox 서버 → HTTPS 443 → EC2 [ caddy → backend:8080 → db:5432 ]
 | 이름 | 값 |
 |---|---|
 | `DB_URL` | `jdbc:postgresql://db:5432/roblox_sns` |
-| `DB_USERNAME` | DB 유저 이름 |
+| `DB_USERNAME` | `roblox_sns`. `deploy.sh`가 설정한다 |
 | `DB_PASSWORD` | Parameter Store `/roblox-sns/dev/DB_PASSWORD` |
 | `SERVER_SECRET` | Parameter Store `/roblox-sns/dev/SERVER_SECRET`. Roblox Secrets Store에도 같은 값을 넣는다 |
 
@@ -51,15 +51,15 @@ Roblox 서버 → HTTPS 443 → EC2 [ caddy → backend:8080 → db:5432 ]
 | 미적용 | 약 $21 |
 
 - 예산은 월 $20이고 50%, 80%, 100%에서 메일이 온다. 무료 혜택이 없으면 예산을 조금 넘는다.
-- 100%에서 서버를 자동으로 정지하는 기능은 연결 대기 중이다. 요금 집계가 늦어 연결해도 초과 지출을 완전히 막지는 못한다.
+- 100%에서 EC2를 자동으로 중지한다. 요금 집계가 늦어 초과 지출을 완전히 막지는 못한다.
 
 ## 확인 상태
 
 - [x] 백업 1회와 새 DB로의 복원 (2026-12-23)
+- [x] 예산 100% 자동 중지 연결 (2026-12-23)
+- [x] 외부에서 22, 5432, 8080에 접속할 수 없음 (2026-12-23)
 - [ ] DuckDNS가 `54.116.110.93`을 가리키는지 확인한 뒤 `caddy` 실행
 - [ ] 외부에서 HTTPS 주소가 응답하고, 비밀키 없는 API 요청은 거부됨
-- [ ] 외부에서 5432와 8080에 접속할 수 없음
-- [ ] 예산 100% 자동 정지 연결
 
 ## 출시 전에 할 일
 
