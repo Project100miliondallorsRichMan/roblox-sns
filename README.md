@@ -14,18 +14,30 @@ roblox/    Rojo 프로젝트 (Luau)
 docs/      기획서, 인수인계, 검수 지시서
 ```
 
-로블록스 서버가 유저 요청을 검증한 뒤 백엔드를 호출합니다. 클라이언트는 백엔드에 직접 접근하지 않습니다. DB는 PostgreSQL을 사용할 예정이며 아직 연결하지 않았습니다.
+로블록스 서버가 유저 요청을 검증한 뒤 백엔드를 호출합니다. 클라이언트는 백엔드에 직접 접근하지 않습니다. DB는 PostgreSQL이며, 백엔드가 시작할 때 Flyway가 스키마를 적용합니다.
 
 ## 시작하기
 
 ### 백엔드
 
-Java 21이 필요합니다.
+Java 21과 Docker가 필요합니다. 테스트는 Testcontainers로 임시 PostgreSQL을 띄우므로 Docker가 실행 중이어야 합니다.
 
 ```bash
 ./backend/gradlew -p backend test
+```
+
+로컬에서 실행할 때는 접속 정보를 환경변수로 설정하고 `compose.yaml`의 DB를 먼저 띄웁니다. 비밀번호와 비밀키는 원하는 값으로 정합니다. `SERVER_SECRET`은 로블록스 서버가 `X-Server-Secret` 헤더로 보내는 값이며, 없거나 비어 있으면 백엔드가 시작되지 않습니다.
+
+```bash
+export DB_URL=jdbc:postgresql://localhost:5432/roblox_sns
+export DB_USERNAME=roblox_sns
+export DB_PASSWORD=<로컬 비밀번호>
+export SERVER_SECRET=<로컬 비밀키>
+docker compose up -d
 ./backend/gradlew -p backend bootRun
 ```
+
+`docker compose`가 없는 환경에서는 `docker-compose`를 씁니다. 비밀번호는 DB를 처음 만들 때만 적용됩니다. 바꾸려면 `docker compose down -v`로 로컬 데이터를 지우고 다시 띄웁니다.
 
 ### 로블록스
 
@@ -66,4 +78,4 @@ Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 �
 - [docs/REVIEW.md](docs/REVIEW.md): PR 검수 기준
 - [docs/ISSUES.md](docs/ISSUES.md): 작업 이슈 작성 기준
 
-파일을 수정하면 훅이 백엔드 테스트를 실행합니다.
+파일을 수정했을 때 `backend/`에 커밋하지 않은 변경이 있으면 훅이 백엔드 테스트를 실행합니다.
