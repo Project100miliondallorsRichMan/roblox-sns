@@ -11,8 +11,8 @@ type Deps = {
 local TextSubmission = {}
 TextSubmission.__index = TextSubmission
 
-local function isValid(text: any, maxLength: number): boolean
-	if type(text) ~= "string" or not string.find(text, "%S") then
+local function isValid(text: any, maxLength: number, allowBlank: boolean?): boolean
+	if type(text) ~= "string" or not (allowBlank or string.find(text, "%S")) then
 		return false
 	end
 	local length = utf8.len(text)
@@ -20,7 +20,10 @@ local function isValid(text: any, maxLength: number): boolean
 end
 
 local function filterAndSave(deps: Deps, userId: number, text: string, save: Save): Result
-	local filtered, filteredText = pcall(deps.filter, text, userId)
+	local filtered, filteredText = true, text
+	if text ~= "" then
+		filtered, filteredText = pcall(deps.filter, text, userId)
+	end
 	if not filtered then
 		warn(`글 필터링 실패: {filteredText}`)
 		return { ok = false, code = "SERVER_ERROR" }
@@ -44,9 +47,16 @@ function TextSubmission.new(deps: Deps)
 	}, TextSubmission)
 end
 
-function TextSubmission.submit(self: any, player: Player, text: any, maxLength: number, save: Save): Result
+function TextSubmission.submit(
+	self: any,
+	player: Player,
+	text: any,
+	maxLength: number,
+	save: Save,
+	allowBlank: boolean?
+): Result
 	local userId = player.UserId
-	if not isValid(text, maxLength) then
+	if not isValid(text, maxLength, allowBlank) then
 		return { ok = false, code = "INVALID_TEXT" }
 	end
 	if self.pending[userId] then

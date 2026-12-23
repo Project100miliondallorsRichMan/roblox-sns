@@ -144,6 +144,21 @@ tests["나갔다 돌아온 유저의 새 요청은 이전 요청이 끝나도 �
 	expectCode(state, "셋째", "TEXT_COOLDOWN")
 end
 
+tests["빈 글을 허용하면 빈 문자열만 필터링 없이 저장한다"] = function()
+	local state = setup()
+	local function submitBlank(text)
+		return state.submission:submit(PLAYER, text, MAX_LENGTH, state.save, true)
+	end
+	assert(submitBlank(123).code == "INVALID_TEXT")
+	assert(submitBlank(string.rep(" ", MAX_LENGTH + 1)).code == "INVALID_TEXT")
+	assert(submitBlank("").ok)
+	assert(state.filterCalls == 0 and state.saved[1] == "")
+	assert(submitBlank("").code == "TEXT_COOLDOWN")
+	state.time += 60
+	assert(submitBlank("  ").ok)
+	assert(state.filterCalls == 1 and state.saved[2] == "  ")
+end
+
 for name, test in tests do
 	test()
 	print("통과: " .. name)
