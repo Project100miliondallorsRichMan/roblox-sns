@@ -13,10 +13,10 @@ end
 
 local tests = {}
 
-tests["하나를 열면 나머지 셋이 닫힌다"] = function()
-	local names = { "Compose", "Profile", "ProfileEdit", "UserList" }
+tests["하나를 열면 나머지가 닫힌다"] = function()
+	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
 	for _, opened in names do
-		local app = createApp({ Compose = true, Profile = true, ProfileEdit = true, UserList = true })
+		local app = createApp({ Compose = true, Profile = true, ProfileEdit = true, UserList = true, Comments = true })
 		app[opened].Visible = false
 		Screens.show(app, opened)
 		for _, name in names do
