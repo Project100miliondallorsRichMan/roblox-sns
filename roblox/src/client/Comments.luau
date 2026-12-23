@@ -13,8 +13,9 @@ local Comments = {}
 function Comments.start(
 	app: ScreenGui,
 	remotes: Folder,
-	openProfile: ((handle: string) -> ())?
-): { open: (post: any, changed: () -> ()) -> () }?
+	openProfile: ((handle: string) -> ())?,
+	openMenu: ((target: any) -> ())?
+): { open: (post: any, changed: () -> ()) -> (), setHidden: (userId: number, hidden: boolean) -> () }?
 	local screen = app:FindFirstChild("Comments") :: any
 	if not screen then
 		return nil
@@ -50,6 +51,20 @@ function Comments.start(
 				item.DeleteButton.Text = "삭제하지 못했어요"
 			end
 		end)
+		local menuButton = item:FindFirstChild("MenuButton")
+		if menuButton then
+			menuButton.Visible = openMenu ~= nil and comment.authorId ~= Players.LocalPlayer.UserId
+			menuButton.Activated:Connect(function()
+				if openMenu then
+					openMenu({
+						type = "COMMENT",
+						id = comment.id,
+						userId = comment.authorId,
+						handle = comment.authorHandle,
+					})
+				end
+			end)
+		end
 		item.Visible = true
 		item.Parent = list
 		return item
@@ -118,6 +133,12 @@ function Comments.start(
 			list.CanvasPosition = Vector2.zero
 			Screens.show(app, "Comments")
 			state:open(post)
+		end,
+		setHidden = function(userId: number, hidden: boolean)
+			state:setHidden(userId, hidden)
+			if hidden and state.post and state.post.authorId == userId then
+				screen.Visible = false
+			end
 		end,
 	}
 end

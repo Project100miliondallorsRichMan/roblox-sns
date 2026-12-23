@@ -23,12 +23,17 @@ local function invoke(remotes: Folder, name: string, ...: any): any
 	return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 end
 
-function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string) -> () }?
+function Profile.start(
+	app: ScreenGui,
+	remotes: Folder,
+	openMenu: ((target: any) -> ())?
+): { open: (handle: string) -> () }?
 	local screen = app:FindFirstChild("Profile") :: any
 	if not screen then
 		return nil
 	end
 	local grid = screen.Grid :: any
+	local menuButton = screen:FindFirstChild("MenuButton")
 	local compose = app:FindFirstChild("Compose")
 	local presets = compose and compose:FindFirstChild("Presets")
 	local outfitFrame = grid.Template:FindFirstChild("Outfit")
@@ -129,6 +134,9 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 		screen.FollowButton.Visible = profile ~= nil and not isMine
 		screen.FollowButton.Text = if profile and profile.isFollowing then "팔로잉" else "팔로우"
 		screen.FollowButton.Interactable = not savingFollow
+		if menuButton then
+			menuButton.Visible = openMenu ~= nil and profile ~= nil and not isMine
+		end
 		screen.MoreButton.Text = if loading then "불러오는 중..." else loadError or "더 보기"
 		screen.MoreButton.Visible = loading
 			or loadError ~= nil
@@ -227,6 +235,14 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 		screen.Visible = false
 	end)
 	screen.FollowButton.Activated:Connect(toggleFollow)
+	if menuButton then
+		menuButton.Visible = false
+		menuButton.Activated:Connect(function()
+			if openMenu and profile then
+				openMenu({ type = "USER", id = profile.userId, userId = profile.userId, handle = profile.handle })
+			end
+		end)
+	end
 	screen.MoreButton.Activated:Connect(function()
 		render()
 		load()

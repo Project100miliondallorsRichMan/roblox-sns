@@ -11,6 +11,7 @@ local Feed = require(script.Parent.Feed)
 local Layout = require(script.Parent.Layout)
 local Onboarding = require(script.Parent.Onboarding)
 local Profile = require(script.Parent.Profile)
+local SafetyMenu = require(script.Parent.SafetyMenu)
 local Summary = require(script.Parent.Summary)
 local Topic = require(script.Parent.Topic)
 
@@ -28,13 +29,34 @@ end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 
-local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
-local comments = Comments.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
-local feed = Feed.start(
+local comments: any
+local feed: any
+local safetyMenu = SafetyMenu.start(
+	app,
+	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
+	function(userId: number, blocked: boolean)
+		if feed then
+			feed.setHidden(userId, blocked)
+		end
+		if comments then
+			comments.setHidden(userId, blocked)
+		end
+	end
+)
+local openMenu = safetyMenu and safetyMenu.open
+local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, openMenu)
+comments = Comments.start(
 	app,
 	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
 	profile and profile.open,
-	comments and comments.open
+	openMenu
+)
+feed = Feed.start(
+	app,
+	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
+	profile and profile.open,
+	comments and comments.open,
+	openMenu
 )
 local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
 Topic.start(
