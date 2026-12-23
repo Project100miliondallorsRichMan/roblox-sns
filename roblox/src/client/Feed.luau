@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 
+local DeleteButton = require(script.Parent.DeleteButton)
 local Errors = require(script.Parent.Errors)
 local FeedState = require(script.Parent.FeedState)
 local LikeState = require(script.Parent.LikeState)
@@ -61,25 +62,6 @@ function Feed.start(
 		return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 	end
 
-	local function connectDelete(button: any, postId: number)
-		local confirming = false
-		button.Visible = true
-		button.Activated:Connect(function()
-			if not confirming then
-				confirming = true
-				button.Text = "정말 삭제할까요?"
-				return
-			end
-			button.Interactable = false
-			button.Text = "삭제 중..."
-			if not state:delete(postId) then
-				confirming = false
-				button.Interactable = true
-				button.Text = "삭제하지 못했어요"
-			end
-		end)
-	end
-
 	local function createCard(post: any): any
 		local card = list.Template:Clone()
 		local preset = post.bgPreset and presets and presets:FindFirstChild(post.bgPreset) :: any
@@ -100,7 +82,10 @@ function Feed.start(
 			card.Body.Outfit.Visible = true
 		end
 		if post.authorId == Players.LocalPlayer.UserId then
-			connectDelete(card.DeleteButton, post.id)
+			card.DeleteButton.Visible = true
+			DeleteButton.connect(card.DeleteButton, function()
+				return state:delete(post.id)
+			end)
 		end
 		local menuButton = card:FindFirstChild("MenuButton")
 		if menuButton then
