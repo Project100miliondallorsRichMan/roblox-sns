@@ -28,8 +28,13 @@ function Feed.start(
 	app: ScreenGui,
 	remotes: Folder,
 	openProfile: ((handle: string) -> ())?,
-	openComments: ((post: any, changed: () -> ()) -> ())?
-): { add: (post: any) -> (), showTopic: (topicId: number) -> () }?
+	openComments: ((post: any, changed: () -> ()) -> ())?,
+	openMenu: ((target: any) -> ())?
+): {
+	add: (post: any) -> (),
+	showTopic: (topicId: number) -> (),
+	setHidden: (userId: number, hidden: boolean) -> (),
+}?
 	local screen = (app:FindFirstChild("Content") :: any).Feed
 	local list = screen:FindFirstChild("List")
 	if not list then
@@ -96,6 +101,15 @@ function Feed.start(
 		end
 		if post.authorId == Players.LocalPlayer.UserId then
 			connectDelete(card.DeleteButton, post.id)
+		end
+		local menuButton = card:FindFirstChild("MenuButton")
+		if menuButton then
+			menuButton.Visible = openMenu ~= nil and post.authorId ~= Players.LocalPlayer.UserId
+			menuButton.Activated:Connect(function()
+				if openMenu then
+					openMenu({ type = "POST", id = post.id, userId = post.authorId, handle = post.authorHandle })
+				end
+			end)
 		end
 		if hasReactions then
 			card.Reactions.LikeButton.Activated:Connect(function()
@@ -238,6 +252,9 @@ function Feed.start(
 		end,
 		showTopic = function(topicId: number)
 			show("ALL", topicId)
+		end,
+		setHidden = function(userId: number, hidden: boolean)
+			state:setHidden(userId, hidden)
 		end,
 	}
 end
