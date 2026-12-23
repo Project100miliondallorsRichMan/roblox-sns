@@ -14,6 +14,7 @@ local Policy = require(script.Policy)
 local Posts = require(script.Posts)
 local Profiles = require(script.Profiles)
 local Registration = require(script.Registration)
+local Safety = require(script.Safety)
 local TextSubmission = require(script.TextSubmission)
 local UserLists = require(script.UserLists)
 
@@ -130,6 +131,13 @@ local comments = Comments.new({
 	request = Backend.request,
 	now = os.clock,
 	wait = task.wait,
+})
+
+local safety = Safety.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
 })
 
 local remotes = Instance.new("Folder")
@@ -252,6 +260,22 @@ setBio.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, b
 end)
 setBio.Parent = remotes
 
+local blockUser = Instance.new("RemoteFunction")
+blockUser.Name = "BlockUser"
+blockUser.OnServerInvoke = function(player: Player, userId: any, blocked: any)
+	local result = safety:block(player, userId, blocked)
+	return { ok = result.ok, code = result.code }
+end
+blockUser.Parent = remotes
+
+local report = Instance.new("RemoteFunction")
+report.Name = "Report"
+report.OnServerInvoke = function(player: Player, value: any)
+	local result = safety:report(player, value)
+	return { ok = result.ok, code = result.code }
+end
+report.Parent = remotes
+
 for name, load in {
 	SearchUsers = userLists.search,
 	GetFollowers = userLists.followers,
@@ -284,6 +308,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	userLists:remove(player.UserId)
 	feed:remove(player.UserId)
 	comments:remove(player.UserId)
+	safety:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)

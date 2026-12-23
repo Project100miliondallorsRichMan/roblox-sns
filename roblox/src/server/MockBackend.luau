@@ -74,12 +74,20 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	end
 	if
 		route == "POST /api/likes/batch"
+		or route == "POST /api/reports"
 		or string.match(route, "^DELETE /api/posts/%d+$")
 		or string.match(route, "^DELETE /api/comments/%d+$")
 		or string.match(route, "^PUT /api/users/%d+/follow$")
 		or string.match(route, "^DELETE /api/users/%d+/follow$")
 	then
 		return { ok = true, data = {} }
+	end
+	local blockedId = string.match(route, "^PUT /api/users/(%d+)/block$")
+	if blockedId then
+		return { ok = true, data = { hiddenUserIds = { tonumber(blockedId) } } }
+	end
+	if string.match(route, "^DELETE /api/users/%d+/block$") then
+		return { ok = true, data = { hiddenUserIds = {} } }
 	end
 	if
 		route == "GET /api/users"
