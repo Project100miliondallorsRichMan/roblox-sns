@@ -143,6 +143,44 @@ class ReportApiTests {
 		expectSaved(report(FIRST_REPORTER, "POST", postId));
 	}
 
+	@Test
+	void hidesPostWhenFifthUserReports() throws Exception {
+		reportBy(4, "POST", postId);
+		expectError(report(FIRST_REPORTER, "POST", postId), 409, "ALREADY_REPORTED");
+		assertThat(isHidden("posts", postId)).isFalse();
+
+		expectSaved(report(FIRST_REPORTER + 4, "POST", postId));
+
+		assertThat(isHidden("posts", postId)).isTrue();
+	}
+
+	@Test
+	void hidesCommentWhenFifthUserReportsAndLowersCommentCount() throws Exception {
+		reportBy(4, "COMMENT", commentId);
+		assertThat(isHidden("comments", commentId)).isFalse();
+		assertThat(findCommentCount()).isEqualTo(2);
+
+		expectSaved(report(FIRST_REPORTER + 4, "COMMENT", commentId));
+
+		assertThat(isHidden("comments", commentId)).isTrue();
+		assertThat(findCommentCount()).isEqualTo(1);
+		assertThat(isHidden("posts", postId)).isFalse();
+	}
+
+	@Test
+	void excludesResolvedReportsFromThreshold() throws Exception {
+		reportBy(4, "POST", postId);
+		resolve(FIRST_REPORTER, "ACCEPTED");
+		resolve(FIRST_REPORTER + 1, "DISMISSED");
+
+		expectSaved(report(FIRST_REPORTER + 4, "POST", postId));
+		expectSaved(report(FIRST_REPORTER + 5, "POST", postId));
+		assertThat(isHidden("posts", postId)).isFalse();
+
+		expectSaved(report(FIRST_REPORTER + 6, "POST", postId));
+		assertThat(isHidden("posts", postId)).isTrue();
+	}
+
 	private void reportBy(int reporterCount, String targetType, long targetId) throws Exception {
 		for (int i = 0; i < reporterCount; i++) {
 			expectSaved(report(FIRST_REPORTER + i, targetType, targetId));
@@ -178,6 +216,14 @@ class ReportApiTests {
 		return jdbc.queryForObject(
 				"INSERT INTO comments (post_id, author_id, content) VALUES (?, ?, '댓글') RETURNING id", Long.class,
 				postId, AUTHOR);
+	}
+
+	private boolean isHidden(String table, long id) {
+		return jdbc.queryForObject("SELECT is_hidden FROM " + table + " WHERE id = ?", Boolean.class, id);
+	}
+
+	private int findCommentCount() {
+		return jdbc.queryForObject("SELECT comment_count FROM posts WHERE id = ?", Integer.class, postId);
 	}
 
 	private int countReports() {

@@ -14,12 +14,17 @@ class ReportService {
 
 	private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "SPAM", "PERSONAL_INFO", "OTHER");
 
+	private static final int HIDE_THRESHOLD = 5;
+
 	private final UserRepository users;
+
+	private final CommentRepository comments;
 
 	private final ReportRepository reports;
 
-	ReportService(UserRepository users, ReportRepository reports) {
+	ReportService(UserRepository users, CommentRepository comments, ReportRepository reports) {
 		this.users = users;
+		this.comments = comments;
 		this.reports = reports;
 	}
 
@@ -31,12 +36,28 @@ class ReportService {
 			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND"));
 		require(ownerId != userId, HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		require(reports.insert(userId, request), HttpStatus.CONFLICT, "ALREADY_REPORTED");
+		hideIfReportedEnough(request.targetType(), request.targetId());
+	}
+
+	private void hideIfReportedEnough(String targetType, long targetId) {
+		if (targetType.equals("USER") || reports.countOpen(targetType, targetId) < HIDE_THRESHOLD) {
+			return;
+		}
+		if (targetType.equals("POST")) {
+			reports.hidePost(targetId);
+		}
+		else {
+			comments.refreshCount(reports.hideComment(targetId));
+		}
 	}
 
 	private Optional<Long> lockTargetOwner(long userId, String targetType, long targetId) {
 		return switch (targetType) {
 			case "POST" -> reports.lockAuthorOfVisibleOrOwnPost(targetId, userId);
-			case "COMMENT" -> reports.lockAuthorOfVisibleOrOwnComment(targetId, userId);
+			case "COMMENT" -> {
+				reports.lockPostOfComment(targetId);
+				yield reports.lockAuthorOfVisibleOrOwnComment(targetId, userId);
+			}
 			default -> reports.findUserId(targetId);
 		};
 	}
