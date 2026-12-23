@@ -61,6 +61,10 @@ class PostService {
 		return toPage(posts.findByFollowing(userId, startBefore(cursor), limit + 1), limit);
 	}
 
+	Long findLatestId() {
+		return posts.findLatestId();
+	}
+
 	private void validatePaging(Long cursor, int limit) {
 		require(limit >= 1 && limit <= 50 && (cursor == null || cursor > 0), HttpStatus.BAD_REQUEST,
 				"INVALID_REQUEST");
