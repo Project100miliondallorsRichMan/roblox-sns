@@ -18,11 +18,12 @@ class AdminUsers {
 		this.jdbc = jdbc;
 	}
 
-	Optional<AdminUserResponse> findByHandle(String handle) {
+	Optional<AdminUserResponse> findByHandleOrUsername(String name) {
 		return jdbc.query("""
 				SELECT roblox_user_id AS user_id, roblox_username AS username, handle, status
-				FROM users WHERE handle = ?
-				""", mapper, handle).stream().findFirst();
+				FROM users WHERE handle = lower(?) OR lower(roblox_username) = lower(?)
+				ORDER BY handle IS NOT DISTINCT FROM lower(?) DESC, created_at DESC LIMIT 1
+				""", mapper, name, name, name).stream().findFirst();
 	}
 
 	Optional<AdminUserResponse> changeStatus(long userId, String status) {

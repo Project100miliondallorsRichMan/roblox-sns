@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 
@@ -66,6 +67,7 @@ class AdminManageTests {
 	void requiresSessionForEveryApi() throws Exception {
 		String unauthorized = "{\"code\": \"UNAUTHORIZED\"}";
 		expect(get("/admin/users/minsu_01"), 401, unauthorized);
+		expect(get("/admin/users/blox_minsu"), 401, unauthorized);
 		expect(patch(USER_PATH).content(SUSPEND), 401, unauthorized);
 		expect(patch(postPath()).content(UNHIDE), 401, unauthorized);
 		expect(delete(postPath()), 401, unauthorized);
@@ -99,6 +101,41 @@ class AdminManageTests {
 		expect(asAdmin(patch(USER_PATH).content(SUSPEND)), 200, user("null", "SUSPENDED"));
 		expect(asAdmin(get("/admin/users/minsu_01")), 404, NOT_FOUND);
 		expect(asAdmin(patch("/admin/users/2").content(SUSPEND)), 404, NOT_FOUND);
+	}
+
+	@Test
+	void findsUserByHandleIgnoringCase() throws Exception {
+		expect(asAdmin(get("/admin/users/MINSU_01")), 200, user("\"minsu_01\"", "ACTIVE"));
+	}
+
+	@Test
+	void findsAndSuspendsUserWithoutHandleByUsernameIgnoringCase() throws Exception {
+		insertNewerUserWithoutHandle("Blox_Jiwoo");
+
+		expect(asAdmin(get("/admin/users/bLOX_jIWOO")), 200, newerUser("Blox_Jiwoo", "ACTIVE"));
+		expect(asAdmin(patch("/admin/users/1").content(SUSPEND)), 200, newerUser("Blox_Jiwoo", "SUSPENDED"));
+		expect(asAdmin(get("/admin/users/blox_jiwoo")), 200, newerUser("Blox_Jiwoo", "SUSPENDED"));
+		assertThat(userStatus()).isEqualTo("ACTIVE");
+	}
+
+	@Test
+	void prefersHandleOverUsernameOfAnotherUser() throws Exception {
+		insertNewerUserWithoutHandle("Minsu_01");
+		expect(asAdmin(get("/admin/users/Minsu_01")), 200, user("\"minsu_01\"", "ACTIVE"));
+	}
+
+	@Test
+	void findsNewestUserWhenUsernamesAreEqual() throws Exception {
+		insertNewerUserWithoutHandle("BLOX_MINSU");
+		expect(asAdmin(get("/admin/users/blox_minsu")), 200, newerUser("BLOX_MINSU", "ACTIVE"));
+	}
+
+	@Test
+	void doesNotFindUserByPartOfHandleOrUsername() throws Exception {
+		for (String part : List.of("minsu", "minsu_0", "blox", "blox_mins", "blox_minsu1", "blox%25", "minsu.01")) {
+			expect(asAdmin(get(URI.create("/admin/users/" + part))), 404, NOT_FOUND);
+		}
+		expect(asAdmin(get("/admin/users/blox_minsu")), 200, user("\"minsu_01\"", "ACTIVE"));
 	}
 
 	@Test
@@ -149,6 +186,17 @@ class AdminManageTests {
 	private String user(String handleJson, String status) {
 		return "{\"userId\": %d, \"username\": \"blox_minsu\", \"handle\": %s, \"status\": \"%s\"}".formatted(USER_ID,
 				handleJson, status);
+	}
+
+	private String newerUser(String username, String status) {
+		return "{\"userId\": 1, \"username\": \"%s\", \"handle\": null, \"status\": \"%s\"}".formatted(username, status);
+	}
+
+	private void insertNewerUserWithoutHandle(String username) {
+		jdbc.update("""
+				INSERT INTO users (roblox_user_id, roblox_username, created_at)
+				VALUES (1, ?, now() + interval '1 day')
+				""", username);
 	}
 
 	private String postPath() {

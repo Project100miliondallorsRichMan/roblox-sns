@@ -64,7 +64,7 @@ function showUser(found) {
   user = found;
   element("user").hidden = !user;
   element("confirm").hidden = true;
-  element("user-handle").textContent = user?.handle;
+  element("user-handle").textContent = user?.handle ?? "아이디 없음";
   element("user-name").textContent = user?.username;
   element("user-status").textContent = user?.status === "SUSPENDED" ? "정지됨" : "정상";
   element("suspend").hidden = user?.status === "SUSPENDED";
@@ -153,7 +153,7 @@ element("search").addEventListener("submit", async (event) => {
 });
 
 element("suspend").addEventListener("click", () => {
-  element("confirm-text").textContent = `${user.handle} 유저를 정지할까요?`;
+  element("confirm-text").textContent = `${user.handle ?? user.username} 유저를 정지할까요?`;
   element("confirm").hidden = false;
   element("cancel").focus();
 });
