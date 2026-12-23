@@ -14,6 +14,7 @@ type Deps = {
 	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
 	now: () -> number,
 	wait: (number) -> (),
+	markLiked: (number, { any }) -> (),
 }
 
 local Feed = {}
@@ -38,9 +39,7 @@ local function visiblePosts(posts: { any }, hiddenUserIds: { number }): { any }
 	local visible = {}
 	for _, post in posts do
 		if not table.find(hiddenUserIds, post.authorId) then
-			local copy = table.clone(post)
-			copy.liked = false
-			table.insert(visible, copy)
+			table.insert(visible, table.clone(post))
 		end
 	end
 	return visible
@@ -115,10 +114,12 @@ function Feed.page(self: any, player: Player, value: any): Result
 		if not result.ok or not session then
 			return { ok = false, code = result.code or "SERVER_ERROR" }
 		end
+		local posts = visiblePosts(result.data.posts, session.hiddenUserIds)
+		deps.markLiked(userId, posts)
 		return {
 			ok = true,
 			data = {
-				posts = visiblePosts(result.data.posts, session.hiddenUserIds),
+				posts = posts,
 				nextCursor = result.data.nextCursor,
 			},
 		}

@@ -8,6 +8,7 @@ local Backend = require(script.Backend)
 local Comments = require(script.Comments)
 local Feed = require(script.Feed)
 local Handle = require(script.Handle)
+local LikeStatus = require(script.LikeStatus)
 local Likes = require(script.Likes)
 local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
@@ -89,11 +90,20 @@ local posts = Posts.new({
 	request = Backend.request,
 })
 
+local likeStatus = LikeStatus.new({
+	request = Backend.request,
+	now = os.clock,
+	wait = task.wait,
+})
+
 local likes = Likes.new({
 	get = function(userId: number)
 		return registration:get(userId)
 	end,
 	request = Backend.request,
+	findLiked = function(userId: number, viewedPosts: { any })
+		return likeStatus:find(userId, viewedPosts)
+	end,
 	wait = task.wait,
 })
 
@@ -124,6 +134,9 @@ local feed = Feed.new({
 	request = Backend.request,
 	now = os.clock,
 	wait = task.wait,
+	markLiked = function(userId: number, viewedPosts: { any })
+		likes:mark(userId, viewedPosts)
+	end,
 })
 
 local comments = Comments.new({
