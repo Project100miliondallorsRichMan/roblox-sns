@@ -21,7 +21,7 @@ class AdminController {
 
 	@PostMapping("/admin/login")
 	Map<String, String> login(@RequestBody AdminLoginRequest login, HttpServletRequest request) {
-		if (login.loginId() == null || login.password() == null) {
+		if (login.loginId() == null || login.loginId().indexOf('\0') >= 0 || login.password() == null) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		}
 		accounts.verify(login.loginId(), login.password());

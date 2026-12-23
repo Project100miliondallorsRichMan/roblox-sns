@@ -1,7 +1,9 @@
 package com.robloxsns;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -15,6 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
@@ -44,16 +47,36 @@ class BadRequestTests {
 	}
 
 	@Test
-	void rejectsMissingOrBlankUsername() throws Exception {
-		for (String body : List.of("{}", "{\"username\": \"\"}", "{\"username\": \" \"}")) {
+	void rejectsMissingBlankOrNulUsername() throws Exception {
+		for (String body : List.of("{}", "{\"username\": \"\"}", "{\"username\": \" \"}",
+				"{\"username\": \"a\\u0000b\"}")) {
 			expectInvalidRequest(request("/api/users/sync", body).header("X-Roblox-User-Id", 1));
 		}
 	}
 
 	@Test
-	void keepsNotFoundForUnknownPath() throws Exception {
-		mvc.perform(request("/api/unknown", VALID_BODY).header("X-Roblox-User-Id", 1))
-			.andExpect(status().isNotFound());
+	void rejectsNulInLoginId() throws Exception {
+		expectInvalidRequest(request("/admin/login", "{\"loginId\": \"a\\u0000b\", \"password\": \"x\"}"));
+	}
+
+	@Test
+	void sendsCodeForErrorsRaisedBySpring() throws Exception {
+		expectError(get("/api/posts").header("X-Server-Secret", serverSecret), 400, "INVALID_REQUEST");
+		expectError(get("/api/users").header("X-Server-Secret", serverSecret).header("X-Roblox-User-Id", 1), 400,
+				"INVALID_REQUEST");
+		expectError(request("/api/unknown", VALID_BODY), 404, "NOT_FOUND");
+		expectError(request("/api/topics/today", VALID_BODY), 405, "INVALID_REQUEST")
+			.andExpect(header().string("Allow", "GET"));
+		expectError(request("/admin/login", "{}").contentType(MediaType.TEXT_PLAIN), 415, "INVALID_REQUEST");
+	}
+
+	@Test
+	void sendsJsonErrorsRegardlessOfAccept() throws Exception {
+		for (String accept : List.of("application/xml", "text/html", "image/png")) {
+			expectError(request("/admin/login", "{}").header("Accept", accept), 400, "INVALID_REQUEST");
+			expectError(request("/admin/login", "{").header("Accept", accept), 400, "INVALID_REQUEST");
+			expectError(request("/api/unknown", VALID_BODY).header("Accept", accept), 404, "NOT_FOUND");
+		}
 	}
 
 	private MockHttpServletRequestBuilder request(String path, String body) {
@@ -63,9 +86,14 @@ class BadRequestTests {
 	}
 
 	private void expectInvalidRequest(MockHttpServletRequestBuilder request) throws Exception {
-		mvc.perform(request)
-			.andExpect(status().isBadRequest())
-			.andExpect(content().json("{\"code\": \"INVALID_REQUEST\"}", JsonCompareMode.STRICT));
+		expectError(request, 400, "INVALID_REQUEST");
+	}
+
+	private ResultActions expectError(MockHttpServletRequestBuilder request, int status, String code) throws Exception {
+		return mvc.perform(request)
+			.andExpect(status().is(status))
+			.andExpect(content().contentType(MediaType.APPLICATION_JSON))
+			.andExpect(content().json("{\"code\": \"%s\"}".formatted(code), JsonCompareMode.STRICT));
 	}
 
 }
