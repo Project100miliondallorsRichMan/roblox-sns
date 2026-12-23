@@ -205,14 +205,18 @@ tests["실패와 예외는 캐시하지 않는다"] = function()
 	assert(#state.requests == 3)
 end
 
-tests["새 조회는 2초에 한 번만 하고 캐시는 제한하지 않는다"] = function()
+tests["검색 직후 팔로워 목록은 허용하고 2초 안의 다른 검색은 거부한다"] = function()
 	local state = setup()
 	assert(search(state).ok)
+	assert(state.lists:followers(PLAYER, TARGET_ID).ok)
+	assert(state.lists:following(PLAYER, TARGET_ID).ok and #state.requests == 3)
 	state.now = 101.9
-	expectCode(state.lists:followers(PLAYER, TARGET_ID), "SERVER_ERROR")
-	assert(search(state).ok and #state.requests == 1)
+	expectCode(search(state, PLAYER, "other"), "SERVER_ERROR")
+	expectCode(state.lists:followers(PLAYER, TARGET_ID, 40), "SERVER_ERROR")
+	expectCode(state.lists:following(PLAYER, TARGET_ID, 40), "SERVER_ERROR")
+	assert(search(state).ok and #state.requests == 3)
 	state.now = 102
-	assert(state.lists:followers(PLAYER, TARGET_ID).ok and #state.requests == 2)
+	assert(search(state, PLAYER, "other").ok and #state.requests == 4)
 end
 
 tests["만료된 항목은 새 조회 때 지운다"] = function()

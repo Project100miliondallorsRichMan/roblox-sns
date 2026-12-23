@@ -9,7 +9,7 @@ local MAX_QUERY_LENGTH = 20
 type Result = { ok: boolean, data: any?, code: string? }
 type Session = { handle: string?, hiddenUserIds: { number } }
 type Entry = { result: Result?, expiresAt: number }
-type Viewer = { entries: { [string]: Entry }, allowedAt: number }
+type Viewer = { entries: { [string]: Entry }, allowedAt: { [string]: number } }
 type Deps = {
 	get: (number) -> Session?,
 	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
@@ -45,12 +45,12 @@ local function withoutHidden(data: any, hiddenUserIds: { number })
 	return { users = users, nextCursor = data.nextCursor }
 end
 
-local function fetch(deps: Deps, viewer: Viewer, userId: number, path: string): Result
+local function fetch(deps: Deps, viewer: Viewer, userId: number, kind: string, path: string): Result
 	local startedAt = deps.now()
-	if startedAt < viewer.allowedAt then
+	if startedAt < (viewer.allowedAt[kind] or 0) then
 		return { ok = false, code = "SERVER_ERROR" }
 	end
-	viewer.allowedAt = startedAt + FETCH_INTERVAL_SECONDS
+	viewer.allowedAt[kind] = startedAt + FETCH_INTERVAL_SECONDS
 	for key, entry in viewer.entries do
 		if entry.expiresAt <= startedAt then
 			viewer.entries[key] = nil
@@ -69,13 +69,13 @@ local function fetch(deps: Deps, viewer: Viewer, userId: number, path: string): 
 	return result
 end
 
-local function load(self: any, player: Player, path: string, targetId: number?): Result
+local function load(self: any, player: Player, kind: string, path: string, targetId: number?): Result
 	local deps: Deps, userId = self.deps, player.UserId
 	local code = accessError(deps.get(userId), targetId)
 	if code then
 		return { ok = false, code = code }
 	end
-	local viewer: Viewer = self.viewers[userId] or { entries = {}, allowedAt = 0 }
+	local viewer: Viewer = self.viewers[userId] or { entries = {}, allowedAt = {} }
 	self.viewers[userId] = viewer
 
 	local entry = viewer.entries[path]
@@ -86,7 +86,7 @@ local function load(self: any, player: Player, path: string, targetId: number?):
 		end
 		result = entry.result
 	else
-		result = fetch(deps, viewer, userId, path)
+		result = fetch(deps, viewer, userId, kind, path)
 	end
 
 	local session = deps.get(userId)
@@ -102,7 +102,7 @@ local function loadFollows(self: any, player: Player, userId: any, cursor: any, 
 		return { ok = false, code = "SERVER_ERROR" }
 	end
 	local query = if cursor then string.format("?cursor=%d", cursor) else ""
-	return load(self, player, string.format("/api/users/%d/%s%s", userId, kind, query), userId)
+	return load(self, player, kind, string.format("/api/users/%d/%s%s", userId, kind, query), userId)
 end
 
 function UserLists.new(deps: Deps)
@@ -114,7 +114,7 @@ function UserLists.search(self: any, player: Player, query: any): Result
 	if not text then
 		return { ok = true, data = { users = {} } }
 	end
-	return load(self, player, `/api/users?query={text}`)
+	return load(self, player, "search", `/api/users?query={text}`)
 end
 
 function UserLists.followers(self: any, player: Player, userId: any, cursor: any): Result
