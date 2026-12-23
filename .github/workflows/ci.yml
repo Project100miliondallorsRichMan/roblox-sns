@@ -57,7 +57,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           changed=$(git -c core.quotePath=false diff --no-renames --name-only "origin/$BASE_REF...HEAD")
-          needs_review='^\.github/|^docs/api\.md$|^backend/src/main/resources/db/migration/|^backend/src/main/.*(Secret|Admin|Auth|Login|Session|Erasure|Webhook)'
+          needs_review='^\.github/|^deploy/|^docs/api\.md$|^backend/Dockerfile$|^backend/src/main/resources/db/migration/|^backend/src/main/.*(Secret|Admin|Auth|Login|Session|Erasure|Webhook|/UserRepository\.java$)'
           if printf '%s\n' "$changed" | grep -E "$needs_review"; then
             echo "Skipping auto-merge: a teammate must review the files above."
             exit 0
