@@ -5,11 +5,13 @@ local Handle = require(script.Parent.Handle)
 local RETRY_DELAY_SECONDS = 10
 local SAVE_DELAY_SECONDS = 2
 
-type Response = { ok: true, handle: string? } | { ok: false, code: string }
+type Failure = { ok: false, code: string }
+type MeResponse = { ok: true, handle: string?, canShareContent: boolean, canLoadEndlessly: boolean } | Failure
+type SetHandleResponse = { ok: true, handle: string } | Failure
 
 local Onboarding = {}
 
-local function invoke(remote: RemoteFunction, ...: any): Response
+local function invoke(remote: RemoteFunction, ...: any): any
 	local succeeded, response = pcall(remote.InvokeServer, remote, ...)
 	return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 end
@@ -46,12 +48,12 @@ function Onboarding.start(app: ScreenGui, remotes: Folder): ()
 		retryButton.Activated:Wait()
 	end
 
-	local function loadHandle(): string?
+	local function loadNeedsSetup(): boolean
 		while true do
 			showOnly(loading)
-			local me = invoke(getMe)
+			local me: MeResponse = invoke(getMe)
 			if me.ok then
-				return me.handle
+				return Handle.needsSetup(me.handle, me.canShareContent)
 			end
 			waitForRetry()
 		end
@@ -70,7 +72,7 @@ function Onboarding.start(app: ScreenGui, remotes: Folder): ()
 		saveButton.Text = "저장 중..."
 		handleInput.TextEditable = false
 
-		local response = invoke(setHandle, handle)
+		local response: SetHandleResponse = invoke(setHandle, handle)
 		if response.ok then
 			onboarding.Visible = false
 			return
@@ -83,7 +85,7 @@ function Onboarding.start(app: ScreenGui, remotes: Folder): ()
 		saveButton.Interactable = true
 	end
 
-	if loadHandle() then
+	if not loadNeedsSetup() then
 		onboarding.Visible = false
 		return
 	end
