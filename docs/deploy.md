@@ -68,7 +68,7 @@ docker run --rm --network app --env-file /opt/roblox-sns/backend.env <이미지>
 ## 백업
 
 - systemd 타이머 `roblox-sns-backup.timer`가 매일 18:00 UTC(한국 시간 03:00)에 `pg_dump` 결과를 S3 `roblox-sns-dev-backup-693108318194`에 올린다. 서버가 켜져 있을 때만 동작한다.
-- 백업은 7일 뒤 삭제한다. 탈퇴 유저의 데이터도 그때까지 백업에 남는다(`sns_mvp.md` 5절 삭제 정책).
+- 백업은 7일 뒤 삭제한다. 탈퇴 유저의 데이터도 그때까지 백업에 남는다(`sns_mvp.md` 5절 삭제 정책). 복원한 뒤에는 [`ERASURE.md`](ERASURE.md#백업을-복원한-뒤)대로 다시 지운다.
 - **서버가 고장 나면 마지막 백업 이후의 데이터는 사라진다.**
 
 ### 복구
@@ -79,7 +79,7 @@ docker run --rm --network app --env-file /opt/roblox-sns/backend.env <이미지>
 2. 새 DB를 만든다: `docker exec db createdb -U roblox_sns restored`
 3. 복원한다: `docker exec -i db pg_restore -U roblox_sns -d restored --single-transaction --exit-on-error < /tmp/restore.dump`. 중간에 실패하면 아무것도 남지 않는다.
 4. 유저 수와 최근 글을 확인한 뒤 백엔드의 `DB_URL`을 새 DB로 바꿔 실행한다.
-5. **백업한 뒤 삭제 요청을 받은 유저의 데이터가 되살아난다.** 서비스를 다시 열기 전에 그 유저를 다시 지운다. 로블록스가 보낸 삭제 요청 메시지에서 백업 시각 이후의 유저 ID를 찾아 같은 삭제 처리를 한 번 더 실행한다. 삭제 처리는 #47에서 만들며, 그전에는 이 방법을 쓸 수 없다.
+5. **백업한 뒤 삭제 요청을 받은 유저의 데이터가 되살아난다.** 서비스를 다시 열기 전에 그 유저를 다시 지운다. 방법은 [`ERASURE.md`](ERASURE.md#백업을-복원한-뒤)에 있다.
 6. 받은 백업 파일을 지운다.
 
 RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정 시점 복원으로 새 DB를 만든 다음 4번부터 한다.
