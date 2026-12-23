@@ -63,6 +63,12 @@ function Compose.start(app: ScreenGui, remotes: Folder, onPosted: ((post: any) -
 		end
 		outfitTab.Interactable = not saving and postType ~= "OUTFIT"
 		textTab.Interactable = not saving and postType ~= "TEXT_CARD"
+		for tabType, tab in { OUTFIT = outfitTab, TEXT_CARD = textTab } do
+			local indicator = tab:FindFirstChild("Indicator") :: GuiObject?
+			if indicator then
+				indicator.Visible = tabType == postType
+			end
+		end
 		captionInput.TextEditable = not saving
 		submitButton.Interactable = canShareContent == true and not saving
 		submitButton.Text = if saving then "저장 중..." else submitText
