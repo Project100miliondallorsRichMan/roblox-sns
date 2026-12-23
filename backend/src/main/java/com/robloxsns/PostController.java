@@ -3,10 +3,12 @@ package com.robloxsns;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -21,6 +23,12 @@ class PostController {
 	@PostMapping("/api/posts")
 	Post create(@RequestHeader("X-Roblox-User-Id") long userId, @RequestBody PostRequest request) {
 		return posts.create(userId, request);
+	}
+
+	@GetMapping(value = "/api/posts", params = "tab=FOLLOWING")
+	PostPage findFollowingFeed(@RequestHeader("X-Roblox-User-Id") long userId,
+			@RequestParam(required = false) Long cursor, @RequestParam(defaultValue = "10") int limit) {
+		return posts.findByFollowing(userId, cursor, limit);
 	}
 
 	@DeleteMapping("/api/posts/{id}")

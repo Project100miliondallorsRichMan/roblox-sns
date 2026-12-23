@@ -31,6 +31,21 @@ class UserRepository {
 				""", Long.class, userId, userId);
 	}
 
+	Optional<ProfileView> findProfile(String handle, long viewerId, PostPage page) {
+		return jdbc.query("""
+				SELECT roblox_user_id, bio,
+				    (SELECT count(*) FROM posts WHERE author_id = roblox_user_id AND NOT is_hidden) AS post_count,
+				    (SELECT count(*) FROM follows WHERE following_id = roblox_user_id) AS follower_count,
+				    (SELECT count(*) FROM follows WHERE follower_id = roblox_user_id) AS following_count,
+				    EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = roblox_user_id) AS is_following
+				FROM users WHERE handle = ?
+				""", (rs, row) -> new ProfileView(rs.getLong("roblox_user_id"), handle, rs.getString("bio"),
+				rs.getLong("post_count"), rs.getLong("follower_count"), rs.getLong("following_count"),
+				rs.getBoolean("is_following"), page.posts(), page.nextCursor()), viewerId, handle)
+			.stream()
+			.findFirst();
+	}
+
 	Optional<HandleState> lockHandleState(long userId) {
 		return jdbc.query("""
 				SELECT handle, bio, status = 'SUSPENDED' AS suspended,

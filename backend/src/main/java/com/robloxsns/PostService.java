@@ -1,5 +1,6 @@
 package com.robloxsns;
 
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,32 @@ class PostService {
 	void delete(long userId, long postId) {
 		lockUser(userId);
 		require(posts.deleteByAuthor(postId, userId), HttpStatus.NOT_FOUND, "NOT_FOUND");
+	}
+
+	PostPage findByAuthor(String handle, Long cursor, int limit) {
+		validatePaging(cursor, limit);
+		return toPage(posts.findByAuthor(handle, startBefore(cursor), limit + 1), limit);
+	}
+
+	PostPage findByFollowing(long userId, Long cursor, int limit) {
+		validatePaging(cursor, limit);
+		return toPage(posts.findByFollowing(userId, startBefore(cursor), limit + 1), limit);
+	}
+
+	private void validatePaging(Long cursor, int limit) {
+		require(limit >= 1 && limit <= 50 && (cursor == null || cursor > 0), HttpStatus.BAD_REQUEST,
+				"INVALID_REQUEST");
+	}
+
+	private long startBefore(Long cursor) {
+		return cursor == null ? Long.MAX_VALUE : cursor;
+	}
+
+	private PostPage toPage(List<Post> found, int limit) {
+		if (found.size() <= limit) {
+			return new PostPage(found, null);
+		}
+		return new PostPage(found.subList(0, limit), found.get(limit - 1).id());
 	}
 
 	private HandleState lockUser(long userId) {
