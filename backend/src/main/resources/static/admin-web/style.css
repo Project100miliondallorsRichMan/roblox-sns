@@ -8,8 +8,14 @@ input, button { min-height: 2.75rem; padding: 0.5rem 0.75rem; font: inherit; bor
 input { width: 100%; background: #fff; }
 button { color: #1c1f23; background: #fff; cursor: pointer; }
 form button { color: #fff; background: #1d4f91; border-color: #1d4f91; }
-#suspend, #confirm-suspend { color: #a3201a; border-color: #a3201a; }
+#suspend, #confirm-suspend, .danger { color: #a3201a; border-color: #a3201a; }
 button:disabled { opacity: 0.5; cursor: default; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
+dl { margin: 1rem 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; }
 dd { margin: 0; }
-#confirm { margin-top: 1rem; padding: 0 1rem 1rem; background: #fff; border: 1px solid #a3201a; border-radius: 0.375rem; }
+.confirm { margin-top: 1rem; padding: 0 1rem 1rem; background: #fff; border: 1px solid #a3201a; border-radius: 0.375rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+nav [aria-current="true"] { color: #fff; background: #1d4f91; border-color: #1d4f91; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { margin-bottom: 1rem; padding: 0 1rem 1rem; background: #fff; border: 1px solid #c9ccd1; border-radius: 0.375rem; }
+.text { white-space: pre-wrap; }
+#message:not(:empty) { position: sticky; bottom: 0; padding: 0.75rem 1rem; background: #fff; border: 1px solid #767b83; border-radius: 0.375rem; }

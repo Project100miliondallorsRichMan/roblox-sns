@@ -18,8 +18,13 @@
     <input id="password" type="password" autocomplete="current-password" required>
     <button>로그인</button>
   </form>
-  <section id="users" hidden>
+  <nav id="menu" hidden>
+    <button id="open-users" type="button">유저</button>
+    <button id="open-reports" type="button">신고</button>
+    <button id="open-topics" type="button">주제</button>
     <button id="logout" type="button">로그아웃</button>
+  </nav>
+  <section id="users" hidden>
     <h2>유저 찾기</h2>
     <form id="search">
       <label for="handle">유저 아이디</label>
@@ -35,13 +40,48 @@
       </dl>
       <button id="suspend" type="button">정지</button>
       <button id="release" type="button">정지 해제</button>
-      <div id="confirm" hidden>
+      <div id="confirm" class="confirm" hidden>
         <p id="confirm-text"></p>
         <button id="confirm-suspend" type="button">정지하기</button>
         <button id="cancel" type="button">취소</button>
       </div>
     </div>
   </section>
+  <section id="reports" hidden>
+    <h2>처리할 신고</h2>
+    <ul id="report-list"></ul>
+    <p id="no-reports" hidden>처리할 신고가 없습니다.</p>
+    <button id="more-reports" type="button" hidden>더 보기</button>
+  </section>
+  <section id="topics" hidden>
+    <h2>주제 등록</h2>
+    <form id="topic">
+      <label for="topic-date">날짜 (UTC)</label>
+      <input id="topic-date" type="date" required>
+      <label for="topic-title">제목</label>
+      <input id="topic-title" autocomplete="off" required>
+      <button>등록</button>
+    </form>
+  </section>
+  <template id="report">
+    <li>
+      <dl>
+        <dt>대상</dt><dd class="target"></dd>
+        <dt>글</dt><dd class="text"></dd>
+        <dt>숨김</dt><dd class="hidden-state"></dd>
+        <dt>사유</dt><dd class="reason"></dd>
+        <dt>시각</dt><dd class="time"></dd>
+      </dl>
+      <button class="dismiss" type="button">정상</button>
+      <button class="accept" type="button">확인 완료</button>
+      <button class="delete danger" type="button">삭제</button>
+      <div class="confirm" hidden>
+        <p>되돌릴 수 없습니다. 삭제할까요?</p>
+        <button class="confirm-delete danger" type="button">삭제하기</button>
+        <button class="cancel" type="button">취소</button>
+      </div>
+    </li>
+  </template>
   <p id="message" role="status"></p>
 </main>
 </body>
