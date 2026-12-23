@@ -7,6 +7,7 @@ backend/             # Spring Boot REST API
 roblox/src/server/   # 로블록스 서버 스크립트
 roblox/src/client/   # 로블록스 클라이언트 스크립트
 roblox/src/shared/   # 서버와 클라이언트 공용 모듈
+roblox/ui/           # 화면별 UI 파일(.rbxm)
 docs/                # 기획서, 인수인계, 검수 지시서
 ```
 
