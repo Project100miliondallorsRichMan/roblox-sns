@@ -97,6 +97,7 @@
 3. #6: 게임 소유 계정이 정해지면 Roblox Secrets Store에 `server_secret`을 등록한다. 도메인은 `roblox-sns-dev.duckdns.org`로 제한한다. 그다음 `deploy/create-server.sh`를 실제로 끝까지 실행한다
 4. #6 완료 후 1단계 조립(#12)
 5. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
+6. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
 
 ## 주의
 - 워커 실행: Herdr.app(GUI)에서는 `hc`(herdr-core CLI)를 쓴다. 사용법은 `hc --skill`.
