@@ -2,10 +2,10 @@
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
+local BackendTarget = require(script.Parent.BackendTarget)
 local Budget = require(script.Parent.Budget)
 local MockBackend = require(script.Parent.MockBackend)
 
-local BASE_URL = ""
 local TIMEOUT_SECONDS = 5
 local FORWARDED_CODES = {
 	INVALID_HANDLE = true,
@@ -21,11 +21,13 @@ export type Result = { ok: boolean, data: any?, code: string? }
 
 local Backend = {}
 local budget = Budget.new({ wait = task.wait, now = os.clock })
+local hasSecret = pcall(HttpService.GetSecret, HttpService, "server_secret")
+local baseUrl = BackendTarget.choose(RunService:IsStudio(), hasSecret)
 
 local function send(method: string, path: string, userId: number, body: { [string]: any }?): Result
-	assert(BASE_URL ~= "", "백엔드 주소가 설정되지 않았습니다")
+	assert(baseUrl, "백엔드 주소가 설정되지 않았습니다")
 	local response = HttpService:RequestAsync({
-		Url = BASE_URL .. path,
+		Url = baseUrl .. path,
 		Method = method,
 		Headers = {
 			["Content-Type"] = "application/json",
@@ -51,7 +53,7 @@ function Backend.request(
 	body: { [string]: any }?,
 	canWait: boolean?
 ): Result
-	if BASE_URL == "" and RunService:IsStudio() then
+	if baseUrl == nil then
 		return MockBackend.respond(method, path, userId, body)
 	end
 	if not budget:acquire(canWait == true) then

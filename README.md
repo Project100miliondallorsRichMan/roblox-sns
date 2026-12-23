@@ -49,6 +49,13 @@ rojo serve roblox/default.project.json
 
 Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 만들고 Git에는 스크립트만 저장합니다. UI 작업을 마치면 `.rbxl` 파일을 팀 공유 저장소에 백업합니다.
 
+Studio에서 로컬 백엔드를 쓰려면 백엔드를 실행하고 Experience Settings → Security에서 다음을 설정합니다.
+
+1. HTTP 요청을 허용합니다.
+2. Local Secrets에 `server_secret`을 로컬 `SERVER_SECRET`과 같은 값으로 등록합니다. 도메인은 `localhost`로 합니다.
+
+AWS의 비밀키는 로컬에 쓰지 않습니다. `server_secret`을 등록하지 않으면 백엔드를 호출하지 않고 예시 응답을 씁니다.
+
 ## 작업 방식 (GitHub Flow)
 
 1. 최신 `main`에서 브랜치를 만듭니다.
