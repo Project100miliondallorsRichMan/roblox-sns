@@ -3,6 +3,7 @@ local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
 local Budget = require(script.Parent.Budget)
+local MockBackend = require(script.Parent.MockBackend)
 
 local BASE_URL = ""
 local TIMEOUT_SECONDS = 5
@@ -11,6 +12,9 @@ local FORWARDED_CODES = {
 	HANDLE_TAKEN = true,
 	HANDLE_CHANGE_LIMIT = true,
 	TEXT_COOLDOWN = true,
+	INVALID_TEXT = true,
+	NOT_FOUND = true,
+	ACCOUNT_SUSPENDED = true,
 }
 
 export type Result = { ok: boolean, data: any?, code: string? }
@@ -18,7 +22,7 @@ export type Result = { ok: boolean, data: any?, code: string? }
 local Backend = {}
 local budget = Budget.new({ wait = task.wait, now = os.clock })
 
-local function send(method: string, path: string, userId: number, body: { [string]: any }): Result
+local function send(method: string, path: string, userId: number, body: { [string]: any }?): Result
 	assert(BASE_URL ~= "", "백엔드 주소가 설정되지 않았습니다")
 	local response = HttpService:RequestAsync({
 		Url = BASE_URL .. path,
@@ -28,7 +32,7 @@ local function send(method: string, path: string, userId: number, body: { [strin
 			["X-Server-Secret"] = HttpService:GetSecret("server_secret"),
 			["X-Roblox-User-Id"] = tostring(userId),
 		} :: any,
-		Body = HttpService:JSONEncode(body),
+		Body = if body then HttpService:JSONEncode(body) else nil,
 		Timeout = TIMEOUT_SECONDS,
 	} :: any)
 	local decoded, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
@@ -44,11 +48,11 @@ function Backend.request(
 	method: string,
 	path: string,
 	userId: number,
-	body: { [string]: any },
+	body: { [string]: any }?,
 	canWait: boolean?
 ): Result
 	if BASE_URL == "" and RunService:IsStudio() then
-		return { ok = true, data = { handle = body.handle, hiddenUserIds = {} } }
+		return MockBackend.respond(method, path, userId, body)
 	end
 	if not budget:acquire(canWait == true) then
 		warn(`요청 한도 초과: {method} {path} 최근 1분 {budget:count()}회`)
