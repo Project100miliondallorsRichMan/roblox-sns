@@ -56,6 +56,14 @@ deploy/delete-server.sh
 2. Session Manager로 서버에 접속한다.
 3. `/opt/roblox-sns/deploy.sh <이미지>`를 실행한다. 스크립트가 비밀값을 읽어 컨테이너를 실행한다.
 
+## 관리자 계정 만들기
+
+관리자 웹은 `https://roblox-sns-dev.duckdns.org/admin-web/index.html`이다. 서버에서 다음을 실행하면 비밀번호를 한 번만 출력한다. Session Manager의 `send-command`로 그대로 실행하면 출력이 AWS 기록에 남으므로, 서버에 직접 접속해 실행하거나 출력을 공개키로 암호화해 받는다.
+
+```bash
+docker run --rm --network app --env-file /opt/roblox-sns/backend.env <이미지> --create-admin=<아이디> --spring.main.web-application-type=none
+```
+
 ## 백업
 
 - systemd 타이머 `roblox-sns-backup.timer`가 매일 18:00 UTC(한국 시간 03:00)에 `pg_dump` 결과를 S3 `roblox-sns-dev-backup-693108318194`에 올린다. 서버가 켜져 있을 때만 동작한다.
@@ -97,7 +105,7 @@ RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정
 - [x] 재생성 스크립트: EC2 생성 요청의 `--dry-run`, 가짜 `aws`로 두 스크립트의 순서와 실패 시 중단, 로컬 PostgreSQL 18에서 복원 부분 (2026-12-23)
 - [x] 로컬 PostgreSQL 18에서 게시물과 팔로우가 든 DB를 백업해 새 DB에 복원하고, 백엔드가 그 DB로 프로필을 조회함 (2026-12-23)
 - [x] 재생성 스크립트를 실제 AWS에서 끝까지 실행하고, 옛 백업 복원과 V9 적용, 비밀키를 넣은 호출의 응답을 확인 (2026-12-24)
-- [ ] 비공개 테스트 게임의 Roblox Secrets Store에 `server_secret`을 등록하고 실제 Roblox에서 접속 확인. 출시할 게임의 소유 계정은 아직 정하지 않았다
+- [x] 비공개 테스트 게임의 Roblox Secrets Store에 `server_secret`을 등록하고(도메인은 `roblox-sns-dev.duckdns.org`로 제한) 실제 Roblox에서 접속해 유저, 글, 좋아요, 댓글이 AWS DB에 저장됨 (2026-12-24). 출시할 게임의 소유 계정은 아직 정하지 않았다
 - [x] 백엔드 주소 선택(`BackendTarget.luau`, #100). Studio는 로컬 비밀키가 있으면 localhost, 없으면 예시 응답을 쓰고, 실제 게임은 AWS를 쓴다
 
 ## 출시 전에 할 일
