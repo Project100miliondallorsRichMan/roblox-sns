@@ -191,6 +191,7 @@
 - 팔로우 목록은 `userId`가 큰 순서이고, `cursor`는 이전 페이지의 마지막 `userId`입니다. `nextCursor`가 `null`이면 마지막 페이지입니다.
 - `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
 - 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
+- 없는 유저나 차단 관계인 유저의 팔로우 목록을 조회하면 `NOT_FOUND`를 보냅니다.
 
 ## 관리자 API
 
@@ -236,10 +237,13 @@
 ```
 
 - `targetType`: `POST`, `COMMENT`, `USER`
+- `reason`: 값 목록은 신고 담당자(#42)가 정합니다.
 - `status`: `OPEN`, `ACCEPTED`, `DISMISSED`. `PATCH`로는 `ACCEPTED`와 `DISMISSED`만 보냅니다.
 - `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
 - `createdAt`: 초 단위 Unix 시각입니다.
 - `targetText`는 신고 대상의 글이고, `targetHidden`은 신고 대상이 숨김 상태인지입니다. 숨김 글과 숨김 댓글의 신고도 보냅니다.
+- `targetType`이 `USER`이면 `targetText`는 핸들이고 `targetHidden`은 `false`입니다. 대상이 이미 삭제되었으면 `targetText`는 `null`입니다.
+- 목록은 `id`가 큰 순서이고, `cursor`보다 `id`가 작은 신고를 보냅니다. `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
 - `nextCursor`가 `null`이면 마지막 페이지입니다.
 
 ## 화면과 로블록스 서버
