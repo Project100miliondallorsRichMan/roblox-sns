@@ -2,6 +2,12 @@
   "name": "roblox-sns",
   "tree": {
     "$className": "DataModel",
+    "HttpService": {
+      "$properties": { "HttpEnabled": true }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
     "ServerScriptService": {
       "$ignoreUnknownInstances": true,
       "Server": { "$path": "src/server" }
@@ -15,6 +21,11 @@
         "$ignoreUnknownInstances": true,
         "Client": { "$path": "src/client" }
       }
+    },
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "$properties": { "ScreenOrientation": "Portrait" },
+      "App": { "$path": "ui" }
     }
   }
 }

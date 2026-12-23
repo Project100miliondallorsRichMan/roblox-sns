@@ -47,7 +47,10 @@ docker compose up -d
 rojo serve roblox/default.project.json
 ```
 
-Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI는 Studio에서 만들고 Git에는 스크립트만 저장합니다. UI 작업을 마치면 `.rbxl` 파일을 팀 공유 저장소에 백업합니다.
+Studio에서 Rojo 플러그인의 Connect를 누릅니다. UI(`StarterGui.App`)는 화면마다 `roblox/ui/<화면>.rbxm`에 저장합니다.
+
+- UI를 고칠 때는 플레이를 멈춘 상태에서 `StarterGui.App` 아래의 화면을 고칩니다. 그 화면을 우클릭해 Save to File로 `roblox/ui/`의 같은 이름 파일에 덮어쓰고 커밋합니다.
+- `rojo serve`에 연결하면 Studio의 `App`이 저장소 내용으로 바뀝니다. 저장하지 않은 UI 수정은 사라지므로 연결하기 전에 파일로 저장합니다.
 
 Studio에서 로컬 백엔드를 쓰려면 백엔드를 실행하고 Experience Settings → Security에서 다음을 설정합니다.
 
