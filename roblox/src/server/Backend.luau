@@ -24,7 +24,7 @@ local budget = Budget.new({ wait = task.wait, now = os.clock })
 local hasSecret = pcall(HttpService.GetSecret, HttpService, "server_secret")
 local baseUrl = BackendTarget.choose(RunService:IsStudio(), hasSecret)
 
-local function send(method: string, path: string, userId: number, body: { [string]: any }): Result
+local function send(method: string, path: string, userId: number, body: { [string]: any }?): Result
 	assert(baseUrl, "백엔드 주소가 설정되지 않았습니다")
 	local response = HttpService:RequestAsync({
 		Url = baseUrl .. path,
