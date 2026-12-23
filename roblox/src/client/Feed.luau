@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 
 local Errors = require(script.Parent.Errors)
 local FeedState = require(script.Parent.FeedState)
+local OutfitLoader = require(script.Parent.OutfitLoader)
+local OutfitView = require(script.Parent.OutfitView)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 local DEFAULT_CARD_COLOR = Color3.fromRGB(128, 128, 128)
@@ -36,7 +38,9 @@ function Feed.start(
 	local tabs = { ALL = screen.AllTab, FOLLOWING = screen.FollowingTab }
 	local moreButton = list.MoreButton
 	local cards: { [any]: any } = {}
+	local canShowOutfits = list.Template.Body:FindFirstChild("Outfit") ~= nil
 	local state: any
+	local outfits: any
 
 	local function connectDelete(button: any, postId: number)
 		local confirming = false
@@ -71,6 +75,11 @@ function Feed.start(
 		card.Body.BackgroundColor3 = color
 		card.Body.Caption.TextColor3 = textColorOn(color)
 		card.Body.Caption.Text = if post.type == "OUTFIT" then `코디\n{post.caption or ""}` else post.caption or ""
+		if canShowOutfits and post.type == "OUTFIT" then
+			card.Body.Caption.Visible = false
+			card.Body.Outfit.Caption.Text = post.caption or ""
+			card.Body.Outfit.Visible = true
+		end
 		if post.authorId == Players.LocalPlayer.UserId then
 			connectDelete(card.DeleteButton, post.id)
 		end
@@ -79,9 +88,38 @@ function Feed.start(
 		return card
 	end
 
+	local function updateOutfits(first: number, last: number, cardHeight: number)
+		local center = (list.CanvasPosition.Y + list.AbsoluteWindowSize.Y / 2) / cardHeight + 0.5
+		local indexes = {}
+		for index = first, last do
+			table.insert(indexes, index)
+		end
+		table.sort(indexes, function(a, b)
+			return math.abs(a - center) < math.abs(b - center)
+		end)
+		local posts = {}
+		for _, index in indexes do
+			table.insert(posts, state.posts[index])
+		end
+		task.spawn(outfits.update, outfits, posts)
+	end
+
+	local function renderOutfit(card: any, post: any)
+		local frame = card.Body.Outfit
+		local model = outfits.models[post]
+		frame.Skeleton.Visible = not model and not outfits.failed[post]
+		frame.FailedLabel.Visible = outfits.failed[post] == true
+		if model and not model:IsDescendantOf(card) then
+			OutfitView.place(frame.Viewport, model)
+		end
+	end
+
 	local function renderCards(width: number, cardHeight: number): number
 		local first, last =
 			FeedState.visibleRange(list.CanvasPosition.Y, list.AbsoluteWindowSize.Y, cardHeight, #state.posts)
+		if canShowOutfits then
+			updateOutfits(first, last, cardHeight)
+		end
 		local visible: { [any]: number } = {}
 		for index = first, last do
 			visible[state.posts[index]] = index
@@ -97,6 +135,9 @@ function Feed.start(
 			cards[post] = card
 			card.Size = UDim2.fromOffset(width, cardHeight)
 			card.Position = UDim2.fromOffset(0, (index - 1) * cardHeight)
+			if canShowOutfits then
+				renderOutfit(card, post)
+			end
 		end
 		return last
 	end
@@ -142,6 +183,7 @@ function Feed.start(
 		end,
 		changed = render,
 	})
+	outfits = OutfitLoader.new({ create = OutfitView.create, changed = render })
 
 	list.Template.Visible = false
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(render)
