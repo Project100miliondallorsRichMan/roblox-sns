@@ -64,6 +64,19 @@ deploy/delete-server.sh
 - 백업은 7일 뒤 삭제한다. 탈퇴 유저의 데이터도 그때까지 백업에 남는다(`sns_mvp.md` 5절 삭제 정책).
 - **서버가 고장 나면 마지막 백업 이후의 데이터는 사라진다.**
 
+### 복구
+
+빈 DB에는 `deploy.sh`가 S3의 최근 백업을 자동으로 복원한다. 다른 시점의 백업을 쓰거나 데이터를 먼저 확인하려면 새 DB에 복원한다. 기존 DB를 덮어쓰지 않는다.
+
+1. 서버에서 백업을 받는다: `aws s3 cp s3://roblox-sns-dev-backup-693108318194/<파일> /tmp/restore.dump`
+2. 새 DB를 만든다: `docker exec db createdb -U roblox_sns restored`
+3. 복원한다: `docker exec -i db pg_restore -U roblox_sns -d restored --single-transaction --exit-on-error < /tmp/restore.dump`. 중간에 실패하면 아무것도 남지 않는다.
+4. 유저 수와 최근 글을 확인한 뒤 백엔드의 `DB_URL`을 새 DB로 바꿔 실행한다.
+5. **백업한 뒤 삭제 요청을 받은 유저의 데이터가 되살아난다.** 서비스를 다시 열기 전에 그 유저를 다시 지운다. 로블록스가 보낸 삭제 요청 메시지에서 백업 시각 이후의 유저 ID를 찾아 같은 삭제 처리를 한 번 더 실행한다. 삭제 처리는 #47에서 만들며, 그전에는 이 방법을 쓸 수 없다.
+6. 받은 백업 파일을 지운다.
+
+RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정 시점 복원으로 새 DB를 만든 다음 4번부터 한다.
+
 ## 비용
 
 | 상태 | 비용(세금 별도) |
@@ -84,6 +97,7 @@ deploy/delete-server.sh
 - [x] 외부에서 HTTPS 주소가 응답하고, 비밀키 없는 요청은 401, HTTP는 308로 HTTPS에 연결됨 (2026-12-23)
 - [x] 고정 IP를 쓰던 때 EC2를 껐다 켜면 24초 뒤 데이터, 컨테이너 3개, HTTPS, 백업 타이머가 모두 돌아옴 (2026-12-23)
 - [x] 재생성 스크립트: EC2 생성 요청의 `--dry-run`, 가짜 `aws`로 두 스크립트의 순서와 실패 시 중단, 로컬 PostgreSQL 18에서 복원 부분 (2026-12-23)
+- [x] 로컬 PostgreSQL 18에서 게시물과 팔로우가 든 DB를 백업해 새 DB에 복원하고, 백엔드가 그 DB로 프로필을 조회함 (2026-12-23)
 - [ ] 재생성 스크립트를 실제 AWS에서 끝까지 실행
 - [ ] Roblox Secrets Store에 `server_secret` 등록. 게임 소유 계정이 정해지지 않아 남아 있다
 - [ ] 백엔드 주소 선택(`BackendTarget.luau`, `feat/backend-target`에서 작업 중). Studio는 로컬 비밀키가 있으면 localhost, 없으면 예시 응답을 쓰고, 실제 게임은 AWS를 쓴다
