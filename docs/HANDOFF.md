@@ -87,23 +87,24 @@
 - [x] 덮는 화면을 피드 위치에 맞추고(#146) 고른 글 종류를 표시하며(#147) 프로필 격자에 코디 아바타를 보여 주는(#158) 코드 머지. 세 가지는 Studio에서 아직 보지 않았다
 - [x] 관리자 웹의 로그인, 유저 정지와 해제, 주제 등록을 실제 백엔드와 Chrome에서 확인했다. #45, #51을 닫았다. 신고 화면은 신고 API가 없어 확인하지 못했다
 - [x] 차단과 새 글 확인 API(#151), 좋아요 API(#154)와 묶음 전송(#152), 댓글 API(#155, #157)와 댓글 조회 연결(#159) 머지
+- [x] 신고 저장과 자동 숨김(#163, #164), 관리자 댓글 관리(#160), 신고 목록과 처리(#168) 머지. 5명 신고로 숨겨진 글의 정상 처리와 삭제, 댓글 수, 유저 신고를 실제 백엔드와 Chrome에서 확인했다(2026-12-24). #44를 닫았다. #50은 AWS 배포(#6)만 남았다
+- [x] 프로필 글의 좋아요 여부(#166)와 피드의 좋아요 버튼(#167) 머지. Studio에서 아직 확인하지 않았다
 - [x] draft PR의 백엔드를 모두 합쳐 실제로 실행하고 글 작성, 쿨타임, 팔로우, 프로필, 팔로잉 피드, 검색, 관리자 로그인, 유저 정지, 글 삭제와 백업 복구를 HTTP로 확인했다(2026-12-23)
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
 1. 원본 게임 파일의 `App.Content.Feed`에 피드 UI를 넣는다(#34): `AllTab`과 `FollowingTab`(각각 `Indicator`), `List` 안에 `Template`(`Avatar`, `HandleButton`, 숨긴 `DeleteButton`, `Body.Caption`, 숨긴 `Body.Outfit`)과 `MoreButton`. `Body.Outfit`에는 `Viewport`(안에 `WorldModel`), `Skeleton`, `FailedLabel`, `Caption`이 모두 있어야 한다. 오늘의 주제와 프로필 요약(#37)도 함께 넣는다: `Content.Feed.Topic`과 `Content.RightPanel.Topic`(각각 `TitleButton`, `JoinButton`), `Content.RightPanel.ProfileButton`(`Avatar`, `HandleLabel`, `CountLabel`). 만드는 Studio 스크립트는 yongtrol이 갖고 있다. 그다음 아이디를 눌러 프로필이 열리는지, 글을 쓰면 맨 위에 나오는지 실제 화면으로 확인한다
-2. Studio에서 새 화면의 UI를 만들고 PC와 모바일에서 확인한다(#36, #38, #70). 필요한 이름은 각 화면 코드의 `FindFirstChild`와 `screen.<이름>`에 있다. 이 UI가 모두 들어 있는 확인용 파일 `roblox-sns-check-7.rbxl`과 만드는 스크립트는 MICcall2004가 갖고 있다
+2. Studio에서 새 화면의 UI를 만들고 PC와 모바일에서 확인한다(#36, #38, #70). 필요한 이름은 각 화면 코드의 `FindFirstChild`와 `screen.<이름>`에 있다. 이 UI가 모두 들어 있는 확인용 파일 `roblox-sns-check-8.rbxl`과 만드는 스크립트는 MICcall2004가 갖고 있다
 3. 다른 기능을 기다리는 작업
-   - 신고 목록과 처리(#44, #50): 신고(#42) 테이블. 댓글 관리는 draft PR #160에 있다. #42에서 댓글을 자동으로 숨길 때도 게시물을 잠그고 `refreshCount`를 불러야 댓글 수가 맞는다
-   - 신고, 알림, 데이터 삭제 형식(#40): draft PR #153을 팀원이 확인하고 머지한다. 차단을 해제할 화면, 삭제 요청 확인 담당, 정지된 유저의 재가입을 함께 정한다
-   - 프로필 글의 좋아요 여부(#33): 작업 중이다. 피드(#30)도 같은 함수를 쓰면 된다
+   - 신고, 알림, 데이터 삭제 형식(#40): 형식은 머지했다. 차단을 해제할 화면, 삭제 요청 확인 담당, 정지된 유저의 재가입을 팀이 정한다
+   - 피드의 좋아요 여부(#30): `GetFeed`가 `liked`를 항상 `false`로 보내 새로고침하면 하트가 풀려 보인다. `Feed.luau`에서 `Likes.mark(userId, posts)`를 부르면 된다
 4. #6: 게임 소유 계정이 정해지면 Roblox Secrets Store에 `server_secret`을 등록한다. 도메인은 `roblox-sns-dev.duckdns.org`로 제한한다. 그다음 `deploy/create-server.sh`를 실제로 끝까지 실행한다
 5. #6 완료 후 1단계 조립(#12)
 6. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
 7. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
 
 ## 주의
-- `main`의 마지막 마이그레이션은 V8이다. 새 마이그레이션은 V9부터 쓰고, 머지 직전에 번호가 겹치지 않는지 다시 확인한다
+- `main`의 마지막 마이그레이션은 V9다. 새 마이그레이션은 V10부터 쓰고, 머지 직전에 번호가 겹치지 않는지 다시 확인한다
 - 기준 브랜치가 `main`이 아닌 PR은 ready로 바꾸지 않는다. CI가 앞 PR의 브랜치에 자동 머지한다
 - 로블록스의 내 아바타 창(Self View)은 `SetCoreGuiEnabled`로 꺼지지 않아 폰에서 "전체" 탭을 가린다. 유저가 X로 닫을 수 있다. 게시할 때 게임 설정에서 카메라를 끄고 사라지는지 확인한다
 - `Compose`, `Profile` 같은 덮는 화면을 Studio에서 만들 때는 `Active`를 켠다. 꺼 두면 클릭이 뒤의 피드와 패널 버튼까지 전달된다
