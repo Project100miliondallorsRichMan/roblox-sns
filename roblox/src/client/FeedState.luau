@@ -18,7 +18,17 @@ function FeedState.new(deps: Deps)
 		errorCode = nil :: string?,
 		canLoadEndlessly = nil :: boolean?,
 		version = 0,
+		deletedIds = {} :: { [number]: boolean },
 	}, FeedState)
+end
+
+local function indexOf(posts: { any }, postId: number): number?
+	for index, post in posts do
+		if post.id == postId then
+			return index
+		end
+	end
+	return nil
 end
 
 local function request(self: any): any
@@ -47,7 +57,11 @@ local function load(self: any)
 	local response = request(self)
 	self.loading = false
 	if response.ok then
-		table.move(response.posts, 1, #response.posts, #self.posts + 1, self.posts)
+		for _, post in response.posts do
+			if not self.deletedIds[post.id] and not indexOf(self.posts, post.id) then
+				table.insert(self.posts, post)
+			end
+		end
 		self.nextCursor = response.nextCursor
 		self.isLoaded = true
 	else
@@ -71,6 +85,26 @@ function FeedState.loadMore(self: any)
 	if not self.isLoaded or self.nextCursor then
 		load(self)
 	end
+end
+
+function FeedState.add(self: any, post: any)
+	if self.tab == "ALL" and not indexOf(self.posts, post.id) then
+		table.insert(self.posts, 1, post)
+		self.deps.changed()
+	end
+end
+
+function FeedState.delete(self: any, postId: number): boolean
+	if not self.deps.invoke("DeletePost", postId).ok then
+		return false
+	end
+	self.deletedIds[postId] = true
+	local index = indexOf(self.posts, postId)
+	if index then
+		table.remove(self.posts, index)
+		self.deps.changed()
+	end
+	return true
 end
 
 function FeedState.visibleRange(

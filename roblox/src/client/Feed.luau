@@ -1,5 +1,7 @@
 --!strict
 
+local Players = game:GetService("Players")
+
 local Errors = require(script.Parent.Errors)
 local FeedState = require(script.Parent.FeedState)
 
@@ -18,11 +20,11 @@ local function textColorOn(background: Color3): Color3
 	return if brightness > 0.5 then DARK_TEXT_COLOR else Color3.new(1, 1, 1)
 end
 
-function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: string) -> ())?): ()
+function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: string) -> ())?): { add: (post: any) -> () }?
 	local screen = (app:FindFirstChild("Content") :: any).Feed
 	local list = screen:FindFirstChild("List")
 	if not list then
-		return
+		return nil
 	end
 	local compose = app:FindFirstChild("Compose")
 	local presets = compose and compose:FindFirstChild("Presets")
@@ -30,6 +32,25 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 	local moreButton = list.MoreButton
 	local cards: { [any]: any } = {}
 	local state: any
+
+	local function connectDelete(button: any, postId: number)
+		local confirming = false
+		button.Visible = true
+		button.Activated:Connect(function()
+			if not confirming then
+				confirming = true
+				button.Text = "정말 삭제할까요?"
+				return
+			end
+			button.Interactable = false
+			button.Text = "삭제 중..."
+			if not state:delete(postId) then
+				confirming = false
+				button.Interactable = true
+				button.Text = "삭제하지 못했어요"
+			end
+		end)
+	end
 
 	local function createCard(post: any): any
 		local card = list.Template:Clone()
@@ -45,6 +66,9 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 		card.Body.BackgroundColor3 = color
 		card.Body.Caption.TextColor3 = textColorOn(color)
 		card.Body.Caption.Text = if post.type == "OUTFIT" then `코디\n{post.caption or ""}` else post.caption or ""
+		if post.authorId == Players.LocalPlayer.UserId then
+			connectDelete(card.DeleteButton, post.id)
+		end
 		card.Visible = true
 		card.Parent = list
 		return card
@@ -127,6 +151,11 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 		end)
 	end
 	task.spawn(state.select, state, "ALL")
+	return {
+		add = function(post: any)
+			state:add(post)
+		end,
+	}
 end
 
 return Feed

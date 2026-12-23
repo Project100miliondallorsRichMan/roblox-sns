@@ -22,6 +22,9 @@ local function setup()
 				end
 				return context.me
 			end
+			if name == "DeletePost" then
+				return { ok = not context.deleteFails }
+			end
 			assert(name == "GetFeed", name)
 			table.insert(context.requests, `{value.tab}:{value.cursor}`)
 			return context.respond(value)
@@ -137,6 +140,48 @@ tests["접속 정보를 기다리는 중에 탭을 바꾸면 새 탭만 읽는�
 	expectPosts(context.state, { 4, 3 })
 	expectRequests(context, "FOLLOWING:nil")
 	assert(context.meCalls == 1)
+end
+
+tests["지운 글은 바로 빠지고 새로고침해도 다시 나오지 않는다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	assert(state:delete(4))
+	expectPosts(state, { 3 })
+	state:select("ALL")
+	expectPosts(state, { 3 })
+end
+
+tests["지우지 못한 글은 그대로 남는다"] = function()
+	local context = setup()
+	context.deleteFails = true
+	context.state:select("ALL")
+	assert(not context.state:delete(4))
+	expectPosts(context.state, { 4, 3 })
+end
+
+tests["방금 쓴 글은 전체 탭에서만 맨 위에 나온다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	state:add({ id = 5 })
+	expectPosts(state, { 5, 4, 3 })
+	state:loadMore()
+	expectPosts(state, { 5, 4, 3, 2, 1 })
+	state:select("FOLLOWING")
+	state:add({ id = 6 })
+	expectPosts(state, { 4, 3 })
+end
+
+tests["첫 페이지를 읽는 중에 쓴 글이 응답에도 있으면 한 번만 보인다"] = function()
+	local context = setup()
+	pause(context)
+	local loading = start(function()
+		context.state:select("ALL")
+	end)
+	context.state:add({ id = 4 })
+	assert(coroutine.resume(loading))
+	expectPosts(context.state, { 4, 3 })
 end
 
 tests["실패하면 읽은 글을 남기고 같은 위치부터 다시 읽는다"] = function()
