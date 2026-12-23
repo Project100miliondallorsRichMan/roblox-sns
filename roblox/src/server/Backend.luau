@@ -15,6 +15,7 @@ local FORWARDED_CODES = {
 	INVALID_TEXT = true,
 	NOT_FOUND = true,
 	ACCOUNT_SUSPENDED = true,
+	ALREADY_REPORTED = true,
 }
 
 export type Result = { ok: boolean, data: any?, code: string? }

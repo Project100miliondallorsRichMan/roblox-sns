@@ -86,13 +86,20 @@ tests["검색과 팔로우 목록은 userId와 handle을 가진 유저를 돌려
 	end
 end
 
-tests["삭제와 팔로우와 좋아요 전송만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
+tests["차단은 상대가 든 목록을, 해제는 빈 목록을 돌려준다"] = function()
+	local blocked = expectData("PUT", "/api/users/123/block").hiddenUserIds
+	assert(#blocked == 1 and blocked[1] == 123)
+	assert(#expectData("DELETE", "/api/users/123/block").hiddenUserIds == 0)
+end
+
+tests["삭제와 팔로우와 좋아요 전송과 신고만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },
 		{ "DELETE", "/api/comments/55" },
 		{ "PUT", "/api/users/123/follow" },
 		{ "DELETE", "/api/users/123/follow" },
 		{ "POST", "/api/likes/batch" },
+		{ "POST", "/api/reports" },
 	} do
 		assert(next(expectData(request[1], request[2])) == nil)
 	end
@@ -101,6 +108,7 @@ tests["삭제와 팔로우와 좋아요 전송만 빈 값으로 성공하고 모
 		{ "GET", "/api/users/sync/follow" },
 		{ "POST", "/api/posts/abc/comments" },
 		{ "POST", "/api/users/123/follow" },
+		{ "PUT", "/api/users/abc/block" },
 		{ "DELETE", "/api/posts/abc" },
 	} do
 		local result = MockBackend.respond(request[1], request[2], USER_ID, {})
