@@ -10,8 +10,17 @@ class ProfileService {
 
 	private final UserRepository users;
 
-	ProfileService(UserRepository users) {
+	private final PostService posts;
+
+	ProfileService(UserRepository users, PostService posts) {
 		this.users = users;
+		this.posts = posts;
+	}
+
+	ProfileView findProfile(long viewerId, String handle, Long cursor, int limit) {
+		PostPage page = posts.findByAuthor(handle, cursor, limit);
+		return users.findProfile(handle, viewerId, page)
+			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND"));
 	}
 
 	@Transactional

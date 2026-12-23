@@ -1,19 +1,26 @@
 package com.robloxsns;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 class PostRepository {
 
 	private final JdbcTemplate jdbc;
 
-	PostRepository(JdbcTemplate jdbc) {
+	private final JsonMapper json;
+
+	PostRepository(JdbcTemplate jdbc, JsonMapper json) {
 		this.jdbc = jdbc;
+		this.json = json;
 	}
 
 	Post insert(long authorId, String authorHandle, PostRequest request) {
@@ -30,6 +37,34 @@ class PostRepository {
 
 	boolean deleteByAuthor(long postId, long authorId) {
 		return jdbc.update("DELETE FROM posts WHERE id = ? AND author_id = ?", postId, authorId) == 1;
+	}
+
+	List<Post> findByAuthor(String handle, long beforeId, int count) {
+		return jdbc.query("""
+				SELECT p.*, u.handle FROM posts p JOIN users u ON u.roblox_user_id = p.author_id
+				WHERE u.handle = ? AND p.id < ? AND NOT p.is_hidden
+				ORDER BY p.id DESC LIMIT ?
+				""", this::toPost, handle, beforeId, count);
+	}
+
+	List<Post> findByFollowing(long userId, long beforeId, int count) {
+		return jdbc.query("""
+				SELECT p.*, u.handle FROM posts p JOIN users u ON u.roblox_user_id = p.author_id
+				JOIN follows f ON f.following_id = p.author_id
+				WHERE f.follower_id = ? AND p.id < ? AND NOT p.is_hidden AND NOT EXISTS (
+				    SELECT 1 FROM user_blocks b
+				    WHERE (b.blocker_id = f.follower_id AND b.blocked_id = f.following_id)
+				        OR (b.blocker_id = f.following_id AND b.blocked_id = f.follower_id))
+				ORDER BY p.id DESC LIMIT ?
+				""", this::toPost, userId, beforeId, count);
+	}
+
+	private Post toPost(ResultSet rs, int row) throws SQLException {
+		String outfit = rs.getString("outfit_data");
+		return new Post(rs.getLong("id"), rs.getLong("author_id"), rs.getString("handle"), rs.getString("post_type"),
+				outfit == null ? null : json.readTree(outfit), rs.getString("bg_preset"), rs.getString("caption"),
+				rs.getObject("topic_id", Long.class), rs.getInt("like_count"), rs.getInt("comment_count"),
+				rs.getObject("created_at", OffsetDateTime.class).toEpochSecond());
 	}
 
 }
