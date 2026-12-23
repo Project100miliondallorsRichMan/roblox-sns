@@ -26,13 +26,14 @@ Java 21과 Docker가 필요합니다. 테스트는 Testcontainers로 임시 Post
 ./backend/gradlew -p backend test
 ```
 
-로컬에서 실행할 때는 접속 정보를 환경변수로 설정하고 `compose.yaml`의 DB를 먼저 띄웁니다. 비밀번호와 비밀키는 원하는 값으로 정합니다. `SERVER_SECRET`은 로블록스 서버가 `X-Server-Secret` 헤더로 보내는 값이며, 없거나 비어 있으면 백엔드가 시작되지 않습니다.
+로컬에서 실행할 때는 접속 정보를 환경변수로 설정하고 `compose.yaml`의 DB를 먼저 띄웁니다. 비밀번호와 비밀키는 원하는 값으로 정합니다. `SERVER_SECRET`은 로블록스 서버가 `X-Server-Secret` 헤더로 보내는 값이며, 없거나 비어 있으면 백엔드가 시작되지 않습니다. 데이터 삭제 웹훅의 서명을 확인하는 `ERASURE_WEBHOOK_SECRET`도 같습니다.
 
 ```bash
 export DB_URL=jdbc:postgresql://localhost:5432/roblox_sns
 export DB_USERNAME=roblox_sns
 export DB_PASSWORD=<로컬 비밀번호>
 export SERVER_SECRET=<로컬 비밀키>
+export ERASURE_WEBHOOK_SECRET=<로컬 웹훅 비밀키>
 docker compose up -d
 ./backend/gradlew -p backend bootRun
 ```
