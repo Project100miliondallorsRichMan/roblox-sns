@@ -126,9 +126,15 @@
   "bodyParts": { "Head": 0, "Face": 0, "Torso": 0, "LeftArm": 0, "RightArm": 0, "LeftLeg": 0, "RightLeg": 0 },
   "colors": { "HeadColor": "F5CD30", "TorsoColor": "F5CD30", "LeftArmColor": "F5CD30", "RightArmColor": "F5CD30", "LeftLegColor": "F5CD30", "RightLegColor": "F5CD30" },
   "clothes": { "Shirt": 0, "Pants": 0, "GraphicTShirt": 0 },
-  "accessories": [{ "assetId": 1, "type": "Hat", "isLayered": false, "order": null, "puffiness": null }]
+  "accessories": [
+    { "assetId": 1, "type": "Hat", "isLayered": false, "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+    { "assetId": 2, "type": "Jacket", "isLayered": true, "order": 1, "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+  ],
+  "makeup": [{ "assetId": 3, "type": "Lip", "order": 1 }]
 }
 ```
+
+`position`, `rotation`, `scale`은 `[x, y, z]` 배열입니다. 액세서리의 `order`는 겹쳐 입는 옷(`isLayered`가 `true`)에만 있습니다. 메이크업이 없으면 `makeup`은 빈 배열입니다.
 
 ### 조회 API
 
@@ -218,6 +224,7 @@
 - 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 5번 연속 틀리면 15분 동안 `LOGIN_LOCKED`를 보냅니다.
 - 유저의 `status`는 `ACTIVE` 또는 `SUSPENDED`입니다.
 - `topicDate`는 UTC 날짜입니다. 이미 주제가 있는 날짜이면 `TOPIC_EXISTS`를 보냅니다.
+- 주제 `title`은 앞뒤 공백을 지운 뒤 1~100자입니다. 벗어나면 `INVALID_REQUEST`를 보냅니다.
 - `{ "hidden": false }`는 숨김을 해제합니다.
 - 댓글을 삭제하면 게시물의 `comment_count`를 맞춥니다.
 - 대상이 없으면 `NOT_FOUND`를 보냅니다.
