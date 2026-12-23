@@ -44,6 +44,13 @@ class PostService {
 		return toPage(posts.findByAuthor(handle, startBefore(cursor), limit + 1), limit);
 	}
 
+	PostPage findFeed(Long topicId, Long cursor, int limit) {
+		validatePaging(cursor, limit);
+		long beforeId = startBefore(cursor);
+		return toPage(topicId == null ? posts.findAll(beforeId, limit + 1)
+				: posts.findByTopic(topicId, beforeId, limit + 1), limit);
+	}
+
 	PostPage findByFollowing(long userId, Long cursor, int limit) {
 		validatePaging(cursor, limit);
 		return toPage(posts.findByFollowing(userId, startBefore(cursor), limit + 1), limit);

@@ -47,6 +47,22 @@ class PostRepository {
 				""", this::toPost, handle, beforeId, count);
 	}
 
+	List<Post> findAll(long beforeId, int count) {
+		return jdbc.query("""
+				SELECT p.*, u.handle FROM posts p JOIN users u ON u.roblox_user_id = p.author_id
+				WHERE p.id < ? AND NOT p.is_hidden
+				ORDER BY p.id DESC LIMIT ?
+				""", this::toPost, beforeId, count);
+	}
+
+	List<Post> findByTopic(long topicId, long beforeId, int count) {
+		return jdbc.query("""
+				SELECT p.*, u.handle FROM posts p JOIN users u ON u.roblox_user_id = p.author_id
+				WHERE p.topic_id = ? AND p.id < ? AND NOT p.is_hidden
+				ORDER BY p.id DESC LIMIT ?
+				""", this::toPost, topicId, beforeId, count);
+	}
+
 	List<Post> findByFollowing(long userId, long beforeId, int count) {
 		return jdbc.query("""
 				SELECT p.*, u.handle FROM posts p JOIN users u ON u.roblox_user_id = p.author_id

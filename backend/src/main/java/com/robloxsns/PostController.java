@@ -25,6 +25,12 @@ class PostController {
 		return posts.create(userId, request);
 	}
 
+	@GetMapping(value = "/api/posts", params = "tab=ALL")
+	PostPage findFeed(@RequestParam(required = false) Long topicId, @RequestParam(required = false) Long cursor,
+			@RequestParam(defaultValue = "10") int limit) {
+		return posts.findFeed(topicId, cursor, limit);
+	}
+
 	@GetMapping(value = "/api/posts", params = "tab=FOLLOWING")
 	PostPage findFollowingFeed(@RequestHeader("X-Roblox-User-Id") long userId,
 			@RequestParam(required = false) Long cursor, @RequestParam(defaultValue = "10") int limit) {
