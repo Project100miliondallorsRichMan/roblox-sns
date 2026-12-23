@@ -137,6 +137,22 @@ deletePost.OnServerInvoke = function(player: Player, postId: any)
 end
 deletePost.Parent = remotes
 
+local getProfile = Instance.new("RemoteFunction")
+getProfile.Name = "GetProfile"
+getProfile.OnServerInvoke = function(player: Player, targetHandle: any, cursor: any)
+	local result = profiles:get(player, targetHandle, cursor)
+	return { ok = result.ok, profile = result.data, code = result.code }
+end
+getProfile.Parent = remotes
+
+local setFollow = Instance.new("RemoteFunction")
+setFollow.Name = "SetFollow"
+setFollow.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, userId: any, following: any)
+	local result = profiles:setFollow(player, userId, following)
+	return { ok = result.ok, code = result.code }
+end)
+setFollow.Parent = remotes
+
 local setBio = Instance.new("RemoteFunction")
 setBio.Name = "SetBio"
 setBio.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, bio: any)
@@ -158,6 +174,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	handle:remove(player.UserId)
 	textSubmission:remove(player.UserId)
 	posts:remove(player.UserId)
+	profiles:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
