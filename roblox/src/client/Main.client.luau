@@ -12,6 +12,7 @@ local Layout = require(script.Parent.Layout)
 local Onboarding = require(script.Parent.Onboarding)
 local Profile = require(script.Parent.Profile)
 local SafetyMenu = require(script.Parent.SafetyMenu)
+local Screens = require(script.Parent.Screens)
 local Summary = require(script.Parent.Summary)
 local Topic = require(script.Parent.Topic)
 
@@ -28,6 +29,7 @@ end
 
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
+Screens.guard(app)
 
 local comments: any
 local feed: any
