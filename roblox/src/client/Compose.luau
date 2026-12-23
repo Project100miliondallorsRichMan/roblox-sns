@@ -19,7 +19,7 @@ local function invoke(remotes: Folder, name: string, ...: any): any
 	return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 end
 
-function Compose.start(app: ScreenGui, remotes: Folder): { open: (topic: Topic?) -> () }?
+function Compose.start(app: ScreenGui, remotes: Folder, onPosted: ((post: any) -> ())?): { open: (topic: Topic?) -> () }?
 	local compose = app:FindFirstChild("Compose") :: Frame?
 	if not compose then
 		return nil
@@ -147,6 +147,9 @@ function Compose.start(app: ScreenGui, remotes: Folder): { open: (topic: Topic?)
 			bgPreset = nil
 			card.BackgroundColor3 = defaultCardColor
 			compose.Visible = false
+			if onPosted then
+				onPosted(response.post)
+			end
 		else
 			errorLabel.Text = Errors.messageFor(response.code)
 			failedWhileHidden = not compose.Visible

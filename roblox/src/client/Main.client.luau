@@ -25,7 +25,7 @@ end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 
-Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
-Feed.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
+local feed = Feed.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
+Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
 Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
