@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Backend = require(script.Backend)
+local Feed = require(script.Feed)
 local Handle = require(script.Handle)
 local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
@@ -100,6 +101,15 @@ local userLists = UserLists.new({
 	wait = task.wait,
 })
 
+local feed = Feed.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+	now = os.clock,
+	wait = task.wait,
+})
+
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 
@@ -130,6 +140,23 @@ setHandle.OnServerInvoke = Policy.guard(canShareContent, function(player: Player
 	return { ok = false, code = result.code }
 end)
 setHandle.Parent = remotes
+
+local getTopic = Instance.new("RemoteFunction")
+getTopic.Name = "GetTopic"
+getTopic.OnServerInvoke = function(player: Player)
+	local result = feed:topic(player)
+	return { ok = result.ok, topic = if result.ok then result.data.topic else nil, code = result.code }
+end
+getTopic.Parent = remotes
+
+local getFeed = Instance.new("RemoteFunction")
+getFeed.Name = "GetFeed"
+getFeed.OnServerInvoke = function(player: Player, value: any)
+	local result = feed:page(player, value)
+	local data = result.data or {}
+	return { ok = result.ok, posts = data.posts, nextCursor = data.nextCursor, code = result.code }
+end
+getFeed.Parent = remotes
 
 local createPost = Instance.new("RemoteFunction")
 createPost.Name = "CreatePost"
@@ -201,6 +228,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	posts:remove(player.UserId)
 	profiles:remove(player.UserId)
 	userLists:remove(player.UserId)
+	feed:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)

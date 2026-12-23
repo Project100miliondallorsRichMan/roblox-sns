@@ -40,6 +40,15 @@ tests["텍스트 카드 작성은 보낸 값과 새 게시물 값을 돌려준�
 	assert(type(post.authorHandle) == "string")
 end
 
+tests["피드와 오늘의 주제는 약속한 형식의 예시를 돌려준다"] = function()
+	for _, path in { "/api/posts?tab=ALL&topicId=7&cursor=92", "/api/posts?tab=FOLLOWING" } do
+		local data = expectData("GET", path)
+		assert(#data.posts == 1 and data.nextCursor == nil, path)
+		expectFields(data.posts[1], { authorId = 123, type = "TEXT_CARD", bgPreset = "MINT", topicId = 7 })
+	end
+	expectFields(expectData("GET", "/api/topics/today").topic, { id = 7, title = "초록색 코디" })
+end
+
 tests["프로필은 경로의 핸들과 형식의 모든 필드를 가진다"] = function()
 	local profile = expectData("GET", "/api/users/some.user_2?limit=12")
 	assert(profile.handle == "some.user_2" and profile.nextCursor == nil)
