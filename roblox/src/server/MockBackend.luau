@@ -56,7 +56,8 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 		return { ok = true, data = { topic = { id = 7, title = "초록색 코디" } } }
 	end
 	if
-		string.match(route, "^DELETE /api/posts/%d+$")
+		route == "POST /api/likes/batch"
+		or string.match(route, "^DELETE /api/posts/%d+$")
 		or string.match(route, "^PUT /api/users/%d+/follow$")
 		or string.match(route, "^DELETE /api/users/%d+/follow$")
 	then
