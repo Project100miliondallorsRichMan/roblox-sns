@@ -1,6 +1,8 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -14,12 +16,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
 class AdminAccountCreatorTests {
 
@@ -30,6 +36,9 @@ class AdminAccountCreatorTests {
 		}
 
 	}
+
+	@Autowired
+	private MockMvc mvc;
 
 	@Autowired
 	private JdbcTemplate jdbc;
@@ -58,6 +67,8 @@ class AdminAccountCreatorTests {
 		assertThat(account).containsEntry("login_id", "minsu");
 		assertThat(account.toString()).doesNotContain(password);
 		assertThat(new BCryptPasswordEncoder().matches(password, (String) account.get("password_hash"))).isTrue();
+		mvc.perform(post("/admin/login").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"loginId\":\"minsu\",\"password\":\"" + password + "\"}")).andExpect(status().isOk());
 	}
 
 	@Test
