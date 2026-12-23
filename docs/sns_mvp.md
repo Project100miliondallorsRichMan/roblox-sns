@@ -33,7 +33,7 @@
 3. **External Backend**: `X-Server-Secret` 및 `X-Roblox-User-Id` 헤더 검증 → 60초 쿨타임 재검증 → DB 쿼리 및 응답 반환
 
 ### 캐릭터 없는 UI 표시
-* `Players.CharacterAutoLoads`는 Studio의 `Players` 속성에서 `false`로 설정합니다. `LocalScript`에서 설정하지 않습니다.
+* `Players.CharacterAutoLoads`는 `roblox/default.project.json`에서 `false`로 설정합니다. `LocalScript`에서 설정하지 않습니다.
 * 캐릭터가 생성되지 않으면 `StarterGui`의 내용이 `PlayerGui`로 자동 복사되지 않습니다. `StarterPlayerScripts`의 클라이언트 스크립트가 직접 복제해야 하며, 그러지 않으면 빈 화면이 나옵니다.
 
 ### HTTP 요청 예산 (서버 최대 100명 기준)
@@ -59,9 +59,15 @@
 
 ```json
 {
-  "name": "roblox-sns-mvp",
+  "name": "roblox-sns",
   "tree": {
     "$className": "DataModel",
+    "HttpService": {
+      "$properties": { "HttpEnabled": true }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
     "ServerScriptService": {
       "$ignoreUnknownInstances": true,
       "Server": { "$path": "src/server" }
@@ -75,6 +81,11 @@
         "$ignoreUnknownInstances": true,
         "Client": { "$path": "src/client" }
       }
+    },
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "$properties": { "ScreenOrientation": "Portrait" },
+      "App": { "$path": "ui" }
     }
   }
 }
