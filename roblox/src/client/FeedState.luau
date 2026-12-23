@@ -20,6 +20,7 @@ function FeedState.new(deps: Deps)
 		canLoadEndlessly = nil :: boolean?,
 		version = 0,
 		deletedIds = {} :: { [number]: boolean },
+		hiddenUserIds = {} :: { [number]: boolean },
 	}, FeedState)
 end
 
@@ -59,7 +60,8 @@ local function load(self: any)
 	self.loading = false
 	if response.ok then
 		for _, post in response.posts do
-			if not self.deletedIds[post.id] and not indexOf(self.posts, post.id) then
+			local isRemoved = self.deletedIds[post.id] or self.hiddenUserIds[post.authorId]
+			if not isRemoved and not indexOf(self.posts, post.id) then
 				table.insert(self.posts, post)
 			end
 		end
@@ -108,6 +110,23 @@ function FeedState.delete(self: any, postId: number): boolean
 		self.deps.changed()
 	end
 	return true
+end
+
+function FeedState.setHidden(self: any, userId: number, hidden: boolean)
+	self.hiddenUserIds[userId] = hidden
+	if not hidden then
+		return
+	end
+	local removed = false
+	for index = #self.posts, 1, -1 do
+		if self.posts[index].authorId == userId then
+			table.remove(self.posts, index)
+			removed = true
+		end
+	end
+	if removed then
+		self.deps.changed()
+	end
 end
 
 function FeedState.visibleRange(

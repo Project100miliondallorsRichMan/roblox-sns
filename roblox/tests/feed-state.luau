@@ -260,6 +260,52 @@ tests["화면에 보이는 카드에 위아래 한 장씩만 더한다"] = funct
 	end
 end
 
+local function respondWithAuthors(context)
+	context.respond = function(value)
+		return if value.cursor
+			then { ok = true, posts = { { id = 2, authorId = 20 }, { id = 1, authorId = 10 } } }
+			else { ok = true, posts = { { id = 4, authorId = 20 }, { id = 3, authorId = 10 } }, nextCursor = 3 }
+	end
+end
+
+tests["차단하면 불러온 글에서 그 유저의 글만 빠진다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:select("ALL")
+	state:loadMore()
+	local changes = context.changes
+	state:setHidden(20, true)
+	expectPosts(state, { 3, 1 })
+	assert(context.changes == changes + 1)
+end
+
+tests["차단 전에 시작한 조회의 늦은 응답에서도 그 유저의 글을 뺀다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:select("ALL")
+	pause(context)
+	local loading = start(function()
+		state:loadMore()
+	end)
+	state:setHidden(20, true)
+	assert(coroutine.resume(loading))
+	expectPosts(state, { 3, 1 })
+end
+
+tests["차단을 해제하면 다음 조회부터 그 유저의 글이 들어온다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:select("ALL")
+	state:setHidden(20, true)
+	state:setHidden(20, false)
+	expectPosts(state, { 3 })
+	state:select("ALL")
+	expectPosts(state, { 4, 3 })
+end
+
 for name, test in tests do
 	test()
 	print(`통과: {name}`)
