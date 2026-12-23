@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Compose = require(script.Parent.Compose)
 local Layout = require(script.Parent.Layout)
 local Onboarding = require(script.Parent.Onboarding)
+local Profile = require(script.Parent.Profile)
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 
@@ -24,4 +25,5 @@ camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 
 Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
+Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
