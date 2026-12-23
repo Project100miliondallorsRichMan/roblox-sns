@@ -25,7 +25,8 @@ async function request(method, path, body) {
       body: body && JSON.stringify(body),
     });
     const data = await response.json();
-    const alreadyDeleted = method === "DELETE" && data.code === "NOT_FOUND";
+    const changesTarget = method === "DELETE" || body?.hidden === false;
+    const alreadyDeleted = changesTarget && data.code === "NOT_FOUND";
     if (response.ok || alreadyDeleted) return data;
     if (response.status === 401) showLogin();
     showMessage(MESSAGES[data.code]);
@@ -102,7 +103,7 @@ function createReportItem(report) {
   const part = (name) => item.querySelector(`.${name}`);
   const { label, path } = TARGETS[report.targetType];
   part("target").textContent = label;
-  part("text").textContent = report.targetText ?? "삭제됨";
+  part("text").textContent = report.targetDeleted ? "삭제됨" : (report.targetText ?? "글 없음");
   part("hidden-state").textContent = report.targetHidden ? "숨김" : "숨기지 않음";
   part("reason").textContent = report.reason;
   part("time").textContent = new Date(report.createdAt * 1000).toLocaleString("ko-KR");
