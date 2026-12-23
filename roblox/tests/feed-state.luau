@@ -1,0 +1,184 @@
+local FeedState = require("../src/client/FeedState")
+
+local function page(ids, nextCursor)
+	local posts = {}
+	for _, id in ids do
+		table.insert(posts, { id = id })
+	end
+	return { ok = true, posts = posts, nextCursor = nextCursor }
+end
+
+local function setup()
+	local context = { requests = {}, meCalls = 0, changes = 0, me = { ok = true, canLoadEndlessly = true } }
+	context.respond = function(value)
+		return if value.cursor then page({ 2, 1 }, nil) else page({ 4, 3 }, 3)
+	end
+	context.state = FeedState.new({
+		invoke = function(name, value)
+			if name == "GetMe" then
+				context.meCalls += 1
+				if context.pausesMe then
+					coroutine.yield()
+				end
+				return context.me
+			end
+			assert(name == "GetFeed", name)
+			table.insert(context.requests, `{value.tab}:{value.cursor}`)
+			return context.respond(value)
+		end,
+		changed = function()
+			context.changes += 1
+		end,
+	})
+	return context
+end
+
+local function pause(context)
+	local respond = context.respond
+	context.respond = function(value)
+		coroutine.yield()
+		return respond(value)
+	end
+end
+
+local function start(action)
+	local thread = coroutine.create(action)
+	assert(coroutine.resume(thread))
+	return thread
+end
+
+local function expectPosts(state, ids)
+	assert(#state.posts == #ids, `글 {#state.posts}개`)
+	for index, id in ids do
+		assert(state.posts[index].id == id, `{index}번째 글 {state.posts[index].id}`)
+	end
+end
+
+local function expectRequests(context, expected)
+	local actual = table.concat(context.requests, " ")
+	assert(actual == expected, actual)
+end
+
+local tests = {}
+
+tests["다음 페이지를 이어 붙이고 마지막 페이지 뒤에는 부르지 않는다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	expectPosts(state, { 4, 3 })
+	assert(state.isLoaded and state.canLoadEndlessly == true and not state.loading)
+	state:loadMore()
+	expectPosts(state, { 4, 3, 2, 1 })
+	local changes = context.changes
+	state:loadMore()
+	expectRequests(context, "ALL:nil ALL:3")
+	assert(context.meCalls == 1 and context.changes == changes)
+end
+
+tests["글이 모두 걸러진 페이지 뒤에도 이어 읽는다"] = function()
+	local context = setup()
+	context.respond = function(value)
+		return if value.cursor then page({ 1 }, nil) else page({}, 9)
+	end
+	context.state:select("ALL")
+	expectPosts(context.state, {})
+	context.state:loadMore()
+	expectPosts(context.state, { 1 })
+	expectRequests(context, "ALL:nil ALL:9")
+end
+
+tests["읽는 중에 탭을 바꾸면 이전 응답을 버리고 요청은 하나씩만 보낸다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	context.respond = function(value)
+		return if value.tab == "ALL" then page({ 2 }, 2) else page({ 7 }, nil)
+	end
+	pause(context)
+	local loading = start(function()
+		state:loadMore()
+	end)
+	state:loadMore()
+	state:select("FOLLOWING")
+	assert(state.loading and #context.requests == 2)
+	expectPosts(state, {})
+	assert(coroutine.resume(loading))
+	expectPosts(state, {})
+	assert(coroutine.resume(loading))
+	expectPosts(state, { 7 })
+	assert(not state.loading and state.nextCursor == nil)
+	expectRequests(context, "ALL:nil ALL:3 FOLLOWING:nil")
+end
+
+tests["읽는 중에 같은 탭을 다시 누르면 첫 페이지부터 다시 읽는다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	pause(context)
+	local loading = start(function()
+		state:loadMore()
+	end)
+	state:select("ALL")
+	assert(coroutine.resume(loading))
+	expectPosts(state, {})
+	assert(coroutine.resume(loading))
+	expectPosts(state, { 4, 3 })
+	expectRequests(context, "ALL:nil ALL:3 ALL:nil")
+end
+
+tests["접속 정보를 기다리는 중에 탭을 바꾸면 새 탭만 읽는다"] = function()
+	local context = setup()
+	context.pausesMe = true
+	local loading = start(function()
+		context.state:select("ALL")
+	end)
+	context.state:select("FOLLOWING")
+	assert(coroutine.resume(loading))
+	expectPosts(context.state, { 4, 3 })
+	expectRequests(context, "FOLLOWING:nil")
+	assert(context.meCalls == 1)
+end
+
+tests["실패하면 읽은 글을 남기고 같은 위치부터 다시 읽는다"] = function()
+	local context = setup()
+	local state = context.state
+	context.me = { ok = false, code = "SERVER_ERROR" }
+	state:select("ALL")
+	assert(state.errorCode == "SERVER_ERROR" and not state.isLoaded and #context.requests == 0)
+	context.me = { ok = true, canLoadEndlessly = false }
+	state:loadMore()
+	assert(state.errorCode == nil and state.canLoadEndlessly == false)
+
+	local respond = context.respond
+	context.respond = function()
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	state:loadMore()
+	assert(state.errorCode == "SERVER_ERROR" and not state.loading)
+	expectPosts(state, { 4, 3 })
+	context.respond = respond
+	state:loadMore()
+	assert(state.errorCode == nil)
+	expectPosts(state, { 4, 3, 2, 1 })
+	expectRequests(context, "ALL:nil ALL:3 ALL:3")
+end
+
+tests["화면에 보이는 카드에 위아래 한 장씩만 더한다"] = function()
+	for _, case in
+		{
+			{ 0, 200, 60, 1, 3 },
+			{ 1000, 200, 60, 10, 13 },
+			{ 1050, 200, 60, 10, 14 },
+			{ 5800, 200, 60, 58, 60 },
+			{ 0, 200, 0, 1, 0 },
+		}
+	do
+		local first, last = FeedState.visibleRange(case[1], case[2], 100, case[3])
+		assert(first == case[4] and last == case[5], `{case[1]}: {first}~{last}`)
+	end
+end
+
+for name, test in tests do
+	test()
+	print(`통과: {name}`)
+end
