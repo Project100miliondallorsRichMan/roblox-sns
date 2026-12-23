@@ -7,6 +7,7 @@ local TextService = game:GetService("TextService")
 local Backend = require(script.Backend)
 local Feed = require(script.Feed)
 local Handle = require(script.Handle)
+local Likes = require(script.Likes)
 local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
 local Posts = require(script.Posts)
@@ -14,6 +15,8 @@ local Profiles = require(script.Profiles)
 local Registration = require(script.Registration)
 local TextSubmission = require(script.TextSubmission)
 local UserLists = require(script.UserLists)
+
+local LIKE_FLUSH_SECONDS = 5
 
 local registration = Registration.new({
 	sync = function(player: Player)
@@ -110,6 +113,14 @@ local feed = Feed.new({
 	wait = task.wait,
 })
 
+local likes = Likes.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+	wait = task.wait,
+})
+
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 
@@ -174,6 +185,13 @@ deletePost.OnServerInvoke = function(player: Player, postId: any)
 end
 deletePost.Parent = remotes
 
+local setLike = Instance.new("RemoteFunction")
+setLike.Name = "SetLike"
+setLike.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, postId: any, liked: any)
+	return likes:set(player, postId, liked)
+end)
+setLike.Parent = remotes
+
 local getProfile = Instance.new("RemoteFunction")
 getProfile.Name = "GetProfile"
 getProfile.OnServerInvoke = function(player: Player, targetHandle: any, cursor: any)
@@ -232,4 +250,12 @@ Players.PlayerRemoving:Connect(function(player: Player)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
+end
+
+game:BindToClose(function()
+	likes:close()
+end)
+while true do
+	task.wait(LIKE_FLUSH_SECONDS)
+	likes:flush()
 end

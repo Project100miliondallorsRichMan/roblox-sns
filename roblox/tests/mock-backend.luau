@@ -74,11 +74,12 @@ tests["검색과 팔로우 목록은 userId와 handle을 가진 유저를 돌려
 	end
 end
 
-tests["삭제와 팔로우만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
+tests["삭제와 팔로우와 좋아요 전송만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },
 		{ "PUT", "/api/users/123/follow" },
 		{ "DELETE", "/api/users/123/follow" },
+		{ "POST", "/api/likes/batch" },
 	} do
 		assert(next(expectData(request[1], request[2])) == nil)
 	end
