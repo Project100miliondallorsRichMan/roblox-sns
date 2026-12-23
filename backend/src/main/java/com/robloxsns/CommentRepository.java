@@ -32,12 +32,24 @@ class CommentRepository {
 				""", Long.class, commentId, userId, userId).stream().findFirst();
 	}
 
+	Optional<Long> lockPostOfComment(long commentId) {
+		return jdbc.queryForList("""
+				SELECT p.id FROM comments c JOIN posts p ON p.id = c.post_id
+				WHERE c.id = ?
+				FOR NO KEY UPDATE OF p
+				""", Long.class, commentId).stream().findFirst();
+	}
+
 	Comment insert(long postId, long authorId, String authorHandle, String content) {
 		return jdbc.queryForObject(
 				"INSERT INTO comments (post_id, author_id, content) VALUES (?, ?, ?) RETURNING id, created_at",
 				(rs, row) -> new Comment(rs.getLong("id"), authorId, authorHandle, content,
 						rs.getObject("created_at", OffsetDateTime.class).toEpochSecond()),
 				postId, authorId, content);
+	}
+
+	boolean unhide(long commentId) {
+		return jdbc.update("UPDATE comments SET is_hidden = false WHERE id = ?", commentId) == 1;
 	}
 
 	boolean delete(long commentId) {

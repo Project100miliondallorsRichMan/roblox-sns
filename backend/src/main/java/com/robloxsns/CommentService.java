@@ -43,6 +43,20 @@ class CommentService {
 		comments.refreshCount(postId);
 	}
 
+	@Transactional
+	void unhideAsAdmin(long commentId) {
+		long postId = comments.lockPostOfComment(commentId).orElseThrow(this::notFound);
+		require(comments.unhide(commentId), HttpStatus.NOT_FOUND, "NOT_FOUND");
+		comments.refreshCount(postId);
+	}
+
+	@Transactional
+	void deleteAsAdmin(long commentId) {
+		long postId = comments.lockPostOfComment(commentId).orElseThrow(this::notFound);
+		require(comments.delete(commentId), HttpStatus.NOT_FOUND, "NOT_FOUND");
+		comments.refreshCount(postId);
+	}
+
 	CommentPage findByPost(long postId, Long cursor, int limit) {
 		require(limit >= 1 && limit <= 50 && (cursor == null || cursor > 0), HttpStatus.BAD_REQUEST,
 				"INVALID_REQUEST");
