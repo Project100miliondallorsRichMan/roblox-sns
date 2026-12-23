@@ -57,6 +57,14 @@ tests["프로필은 경로의 핸들과 형식의 모든 필드를 가진다"] =
 	end
 end
 
+tests["검색과 팔로우 목록은 userId와 handle을 가진 유저를 돌려준다"] = function()
+	for _, path in { "/api/users?query=min", "/api/users/7/followers?cursor=5", "/api/users/7/following" } do
+		local data = expectData("GET", path)
+		assert(#data.users == 1 and data.nextCursor == nil, path)
+		assert(type(data.users[1].userId) == "number" and type(data.users[1].handle) == "string", path)
+	end
+end
+
 tests["삭제와 팔로우만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },

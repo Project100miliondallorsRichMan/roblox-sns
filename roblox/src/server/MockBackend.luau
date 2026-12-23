@@ -55,6 +55,13 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	then
 		return { ok = true, data = {} }
 	end
+	if
+		route == "GET /api/users"
+		or string.match(route, "^GET /api/users/%d+/followers$")
+		or string.match(route, "^GET /api/users/%d+/following$")
+	then
+		return { ok = true, data = { users = { { userId = EXAMPLE_USER_ID, handle = EXAMPLE_HANDLE } } } }
+	end
 	local handle = string.match(route, "^GET /api/users/([a-z0-9_.]+)$")
 	if handle then
 		return { ok = true, data = createProfile(handle) }
