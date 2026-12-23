@@ -44,7 +44,7 @@ local function createGuardedApp(visibleByName)
 	for name, visible in visibleByName do
 		app[name] = createScreen(visible)
 	end
-	app.Content = {}
+	app.Content = { Interactable = true }
 	for _, name in { "Feed", "TabBar", "Sidebar", "RightPanel" } do
 		app.Content[name] = { Interactable = true }
 	end
@@ -52,9 +52,10 @@ local function createGuardedApp(visibleByName)
 	return app
 end
 
-local function assertInteractable(app, expected, label)
-	assert(app.Content.Feed.Interactable == expected, `{label}: Feed`)
-	assert(app.Content.TabBar.Interactable == expected, `{label}: TabBar`)
+local function assertInteractable(app, expectedContent, expectedFeed, label)
+	assert(app.Content.Interactable == expectedContent, `{label}: Content`)
+	assert(app.Content.Feed.Interactable == expectedFeed, `{label}: Feed`)
+	assert(app.Content.TabBar.Interactable == expectedFeed, `{label}: TabBar`)
 	assert(app.Content.Sidebar.Interactable and app.Content.RightPanel.Interactable, `{label}: 옆 패널`)
 end
 
@@ -89,19 +90,19 @@ tests["Onboarding과 Content는 그대로 둔다"] = function()
 	end
 end
 
-tests["화면이나 Onboarding이 열리면 뒤가 꺼지고 직접 닫으면 켜진다"] = function()
-	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments", "Onboarding" }
-	local visibleByName = {}
+tests["화면이 열리면 피드와 탭 바만 꺼지고 직접 닫으면 켜진다"] = function()
+	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
+	local visibleByName = { Onboarding = false }
 	for _, name in names do
 		visibleByName[name] = false
 	end
 	local app = createGuardedApp(visibleByName)
-	assertInteractable(app, true, "모두 닫힘")
+	assertInteractable(app, true, true, "모두 닫힘")
 	for _, name in names do
 		app[name].Visible = true
-		assertInteractable(app, false, `{name} 열림`)
+		assertInteractable(app, true, false, `{name} 열림`)
 		app[name].Visible = false
-		assertInteractable(app, true, `{name} 닫힘`)
+		assertInteractable(app, true, true, `{name} 닫힘`)
 	end
 end
 
@@ -109,30 +110,37 @@ tests["다른 화면으로 바뀌어도 뒤가 꺼진 채다"] = function()
 	local app = createGuardedApp({ Compose = false, Profile = false, Comments = false })
 	for _, name in { "Comments", "Profile", "Compose" } do
 		Screens.show(app, name)
-		assertInteractable(app, false, `{name}으로 바뀜`)
+		assertInteractable(app, true, false, `{name}으로 바뀜`)
 	end
 	app.Compose.Visible = false
-	assertInteractable(app, true, "모두 닫힘")
+	assertInteractable(app, true, true, "모두 닫힘")
 end
 
-tests["겹쳐 열린 화면은 모두 닫혀야 뒤가 켜진다"] = function()
-	local app = createGuardedApp({ Onboarding = true, Compose = true })
-	app.Compose.Visible = false
-	assertInteractable(app, false, "Onboarding이 남음")
+tests["Onboarding이 보이면 처음부터 Content 전체가 꺼지고 닫으면 켜진다"] = function()
+	local app = createGuardedApp({ Onboarding = true, Compose = false })
+	assertInteractable(app, false, true, "시작")
 	app.Onboarding.Visible = false
-	assertInteractable(app, true, "모두 닫힘")
+	assertInteractable(app, true, true, "닫힘")
+	app.Onboarding.Visible = true
+	assertInteractable(app, false, true, "다시 열림")
 end
 
-tests["처음부터 Onboarding이 보이면 바로 뒤가 꺼진다"] = function()
-	assertInteractable(createGuardedApp({ Onboarding = true, Compose = false }), false, "시작")
+tests["Onboarding과 화면은 서로의 상태를 바꾸지 않는다"] = function()
+	local app = createGuardedApp({ Onboarding = true, Compose = true })
+	assertInteractable(app, false, false, "둘 다 열림")
+	app.Compose.Visible = false
+	assertInteractable(app, false, true, "Onboarding이 남음")
+	app.Compose.Visible = true
+	app.Onboarding.Visible = false
+	assertInteractable(app, true, false, "Compose가 남음")
 end
 
 tests["없는 화면은 건너뛰고 뒤를 막는다"] = function()
 	local app = createGuardedApp({ UserList = false })
-	assertInteractable(app, true, "닫힘")
+	assertInteractable(app, true, true, "닫힘")
 	app.UserList.Visible = true
-	assertInteractable(app, false, "열림")
-	assertInteractable(createGuardedApp({}), true, "화면이 하나도 없음")
+	assertInteractable(app, true, false, "열림")
+	assertInteractable(createGuardedApp({}), true, true, "화면이 하나도 없음")
 end
 
 for name, test in tests do

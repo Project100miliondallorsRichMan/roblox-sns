@@ -15,15 +15,16 @@ end
 
 function Screens.guard(app: Instance): ()
 	local content = app:FindFirstChild("Content") :: any
+	local onboarding = app:FindFirstChild("Onboarding") :: GuiObject?
 	local screens: { GuiObject } = {}
-	for _, name in { "Onboarding", table.unpack(Screens.NAMES) } do
+	for _, name in Screens.NAMES do
 		local screen = app:FindFirstChild(name) :: GuiObject?
 		if screen then
 			table.insert(screens, screen)
 		end
 	end
 
-	local function update()
+	local function updateFeed()
 		local covered = false
 		for _, screen in screens do
 			covered = covered or screen.Visible
@@ -33,9 +34,17 @@ function Screens.guard(app: Instance): ()
 	end
 
 	for _, screen in screens do
-		screen:GetPropertyChangedSignal("Visible"):Connect(update)
+		screen:GetPropertyChangedSignal("Visible"):Connect(updateFeed)
 	end
-	update()
+	updateFeed()
+
+	if onboarding then
+		local function updateContent()
+			content.Interactable = not onboarding.Visible
+		end
+		onboarding:GetPropertyChangedSignal("Visible"):Connect(updateContent)
+		updateContent()
+	end
 end
 
 return Screens
