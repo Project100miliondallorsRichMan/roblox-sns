@@ -64,9 +64,11 @@ class BadRequestTests {
 		expectError(get("/api/posts").header("X-Server-Secret", serverSecret), 400, "INVALID_REQUEST");
 		expectError(get("/api/users").header("X-Server-Secret", serverSecret).header("X-Roblox-User-Id", 1), 400,
 				"INVALID_REQUEST");
-		expectError(request("/api/unknown", VALID_BODY), 404, "NOT_FOUND");
+		expectError(request("/api/unknown", VALID_BODY), 404, "INVALID_REQUEST");
 		expectError(request("/api/topics/today", VALID_BODY), 405, "INVALID_REQUEST")
 			.andExpect(header().string("Allow", "GET"));
+		expectError(get("/api/posts?tab=ALL").header("X-Server-Secret", serverSecret).header("Accept", "image/png"), 406,
+				"INVALID_REQUEST");
 		expectError(request("/admin/login", "{}").contentType(MediaType.TEXT_PLAIN), 415, "INVALID_REQUEST");
 	}
 
@@ -75,7 +77,7 @@ class BadRequestTests {
 		for (String accept : List.of("application/xml", "text/html", "image/png")) {
 			expectError(request("/admin/login", "{}").header("Accept", accept), 400, "INVALID_REQUEST");
 			expectError(request("/admin/login", "{").header("Accept", accept), 400, "INVALID_REQUEST");
-			expectError(request("/api/unknown", VALID_BODY).header("Accept", accept), 404, "NOT_FOUND");
+			expectError(request("/api/unknown", VALID_BODY).header("Accept", accept), 404, "INVALID_REQUEST");
 		}
 	}
 

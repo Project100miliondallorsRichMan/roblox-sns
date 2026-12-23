@@ -31,10 +31,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@Override
 	protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers, HttpStatusCode status,
 			WebRequest request) {
-		if (status.is5xxServerError()) {
-			return respond(status, headers, "SERVER_ERROR");
-		}
-		return respond(status, headers, status.isSameCodeAs(HttpStatus.NOT_FOUND) ? "NOT_FOUND" : "INVALID_REQUEST");
+		return respond(status, headers, status.is5xxServerError() ? "SERVER_ERROR" : "INVALID_REQUEST");
 	}
 
 	private ResponseEntity<Object> respond(HttpStatusCode status, HttpHeaders headers, String code) {

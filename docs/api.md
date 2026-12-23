@@ -447,7 +447,7 @@
 | `ACCOUNT_SUSPENDED` | 정지된 유저의 작성, 팔로우, 프로필 수정 | 403 | O |
 | `CONTENT_SHARING_NOT_ALLOWED` | 공유 콘텐츠가 제한된 유저 | 없음, 로블록스 서버가 판단 | O |
 | `ALREADY_REPORTED` | 이미 신고한 대상 | 409 | O |
-| `INVALID_REQUEST` | 그 밖의 잘못된 값 | 400 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `INVALID_REQUEST` | 그 밖의 잘못된 값, 없는 경로(404), 틀린 메서드(405), 지원하지 않는 `Accept`(406)와 `Content-Type`(415) | 400, 404, 405, 406, 415 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨, 웹훅 서명이 없거나 틀리거나 시간이 지남 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `INVALID_CREDENTIALS` | 관리자 로그인 정보가 틀림 | 401 | X, 관리자 웹에만 전달 |
