@@ -1,5 +1,7 @@
 --!strict
 
+local REOPEN_DELAY_SECONDS = 0.5
+
 local Screens = {
 	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" },
 }
@@ -24,19 +26,39 @@ function Screens.guard(app: Instance): ()
 		end
 	end
 
-	local function updateFeed()
-		local covered = false
+	local function isCovered(): boolean
 		for _, screen in screens do
-			covered = covered or screen.Visible
+			if screen.Visible then
+				return true
+			end
 		end
-		content.Feed.Interactable = not covered
-		content.TabBar.Interactable = not covered
+		return false
+	end
+
+	local function setFeedInteractable(interactable: boolean)
+		content.Feed.Interactable = interactable
+		content.TabBar.Interactable = interactable
+	end
+
+	local changeCount = 0
+	local function updateFeed()
+		changeCount += 1
+		if isCovered() then
+			setFeedInteractable(false)
+			return
+		end
+		local closedAt = changeCount
+		task.delay(REOPEN_DELAY_SECONDS, function()
+			if changeCount == closedAt then
+				setFeedInteractable(true)
+			end
+		end)
 	end
 
 	for _, screen in screens do
 		screen:GetPropertyChangedSignal("Visible"):Connect(updateFeed)
 	end
-	updateFeed()
+	setFeedInteractable(not isCovered())
 
 	if onboarding then
 		local function updateContent()
