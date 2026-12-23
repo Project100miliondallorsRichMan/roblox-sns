@@ -2,6 +2,7 @@
 
 local Errors = require(script.Parent.Errors)
 local Handle = require(script.Parent.Handle)
+local Screens = require(script.Parent.Screens)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 local MAX_BIO_LENGTH = 80
@@ -45,8 +46,9 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 		local response = invoke(remotes, remoteName, value)
 		setSaving(false)
 		if response.ok then
-			screen.Visible = false
-			onSaved()
+			if screen.Visible or profile.Visible then
+				onSaved()
+			end
 		else
 			screen.ErrorLabel.Text = messageFor(response.code)
 		end
@@ -85,13 +87,15 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 		if screen.Visible then
 			return
 		end
-		screen.HandleInput.Text = string.sub(profile.HandleLabel.Text, 2)
-		screen.BioInput.Text = profile.BioLabel.Text
-		screen.ErrorLabel.Text = ""
-		screen.Visible = true
+		if not saving then
+			screen.HandleInput.Text = string.sub(profile.HandleLabel.Text, 2)
+			screen.BioInput.Text = profile.BioLabel.Text
+			screen.ErrorLabel.Text = ""
+		end
+		Screens.show(app, "ProfileEdit")
 	end)
 	screen.CloseButton.Activated:Connect(function()
-		screen.Visible = false
+		Screens.show(app, "Profile")
 	end)
 	screen.SaveHandleButton.Activated:Connect(saveHandle)
 	screen.SaveBioButton.Activated:Connect(saveBio)

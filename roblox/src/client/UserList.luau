@@ -1,6 +1,7 @@
 --!strict
 
 local Errors = require(script.Parent.Errors)
+local Screens = require(script.Parent.Screens)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 local TYPING_PAUSE_SECONDS = 0.5
@@ -124,7 +125,7 @@ function UserList.start(
 
 	local function openList(listRemoteName: string, userId: number)
 		reset(listRemoteName, userId)
-		screen.Visible = true
+		Screens.show(app, "UserList")
 		load(0)
 	end
 
@@ -137,11 +138,16 @@ function UserList.start(
 			button.Activated:Connect(function()
 				reset("SearchUsers", nil)
 				screen.SearchInput.Text = ""
-				screen.Visible = true
+				Screens.show(app, "UserList")
 			end)
 		end
 	end
-	screen.CloseButton.Activated:Connect(close)
+	screen.CloseButton.Activated:Connect(function()
+		close()
+		if remoteName ~= "SearchUsers" then
+			Screens.show(app, "Profile")
+		end
+	end)
 	screen.MoreButton.Activated:Connect(function()
 		if not loading and (loadError or nextCursor) then
 			load(0)
