@@ -12,11 +12,12 @@ local function fakeVector(x, y, z)
 	return { X = x, Y = y, Z = z }
 end
 
-local function fakeAccessory(assetId, typeName, order)
+local function fakeAccessory(assetId, typeName, isLayered, order)
 	return {
+		ClassName = "AccessoryDescription",
 		AssetId = assetId,
 		AccessoryType = { Name = typeName },
-		IsLayered = order ~= nil,
+		IsLayered = isLayered,
 		Order = order,
 		Position = fakeVector(0, 0, 0),
 		Rotation = fakeVector(0, 0, 0),
@@ -24,7 +25,7 @@ local function fakeAccessory(assetId, typeName, order)
 	}
 end
 
-local function fakeDescription(accessories, children)
+local function fakeDescription(children)
 	return {
 		HeightScale = 1.05,
 		WidthScale = 0.9,
@@ -48,12 +49,8 @@ local function fakeDescription(accessories, children)
 		Shirt = 21,
 		Pants = 22,
 		GraphicTShirt = 23,
-		GetAccessories = function(_, includeRigidAccessories)
-			assert(includeRigidAccessories == true)
-			return accessories
-		end,
 		GetChildren = function()
-			return children or {}
+			return children
 		end,
 	}
 end
@@ -106,10 +103,10 @@ tests["색 6개가 대문자 HEX다"] = function()
 	})
 end
 
-tests["일반과 레이어드 액세서리가 구분되고 order가 유지된다"] = function()
+tests["일반과 레이어드 액세서리가 구분되고 order는 레이어드에만 있다"] = function()
 	local accessories = Outfit.fromDescription(fakeDescription({
-		fakeAccessory(31, "Hat"),
-		fakeAccessory(32, "Jacket", 2),
+		fakeAccessory(31, "Hat", false, 1),
+		fakeAccessory(32, "Jacket", true, 2),
 	})).accessories
 	expectFields(accessories, {
 		{
@@ -133,7 +130,7 @@ tests["일반과 레이어드 액세서리가 구분되고 order가 유지된다
 end
 
 tests["액세서리의 위치, 회전, 크기가 [x, y, z] 배열로 유지된다"] = function()
-	local hat = fakeAccessory(31, "Hat")
+	local hat = fakeAccessory(31, "Hat", false, 1)
 	hat.Position = fakeVector(0.1, 0.2, 0.3)
 	hat.Rotation = fakeVector(10, 20, 30)
 	hat.Scale = fakeVector(1.1, 1.2, 1.3)
@@ -144,8 +141,8 @@ tests["액세서리의 위치, 회전, 크기가 [x, y, z] 배열로 유지된�
 end
 
 tests["메이크업만 골라 번호, 종류, 순서를 유지한다"] = function()
-	local makeup = Outfit.fromDescription(fakeDescription({}, {
-		{ ClassName = "AccessoryDescription" },
+	local makeup = Outfit.fromDescription(fakeDescription({
+		fakeAccessory(31, "Hat", false, 1),
 		{ ClassName = "MakeupDescription", AssetId = 41, MakeupType = { Name = "Lip" }, Order = 1 },
 	})).makeup
 	expectFields(makeup, { { assetId = 41, type = "Lip", order = 1 } })
@@ -157,7 +154,7 @@ tests["메이크업이 없으면 빈 배열이다"] = function()
 end
 
 tests["저장한 뒤 옷을 갈아입어도 저장 당시 코디가 남는다"] = function()
-	local hat = fakeAccessory(31, "Hat")
+	local hat = fakeAccessory(31, "Hat", false, 1)
 	local description = fakeDescription({ hat })
 	local outfit = Outfit.fromDescription(description)
 	description.Shirt = 99

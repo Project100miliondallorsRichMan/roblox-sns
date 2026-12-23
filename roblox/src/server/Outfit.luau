@@ -11,20 +11,19 @@ end
 
 function Outfit.fromDescription(description: HumanoidDescription): { [string]: any }
 	local accessories = {}
-	for _, accessory in description:GetAccessories(true) :: { any } do
-		table.insert(accessories, {
-			assetId = accessory.AssetId,
-			type = accessory.AccessoryType.Name,
-			isLayered = accessory.IsLayered,
-			order = accessory.Order,
-			position = toArray(accessory.Position),
-			rotation = toArray(accessory.Rotation),
-			scale = toArray(accessory.Scale),
-		})
-	end
 	local makeup = {}
 	for _, child in description:GetChildren() :: { any } do
-		if child.ClassName == "MakeupDescription" then
+		if child.ClassName == "AccessoryDescription" then
+			table.insert(accessories, {
+				assetId = child.AssetId,
+				type = child.AccessoryType.Name,
+				isLayered = child.IsLayered,
+				order = if child.IsLayered then child.Order else nil,
+				position = toArray(child.Position),
+				rotation = toArray(child.Rotation),
+				scale = toArray(child.Scale),
+			})
+		elseif child.ClassName == "MakeupDescription" then
 			table.insert(makeup, {
 				assetId = child.AssetId,
 				type = child.MakeupType.Name,
