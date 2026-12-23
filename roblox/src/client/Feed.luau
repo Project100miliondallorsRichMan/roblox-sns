@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 
 local Errors = require(script.Parent.Errors)
 local FeedState = require(script.Parent.FeedState)
+local LikeState = require(script.Parent.LikeState)
 local OutfitLoader = require(script.Parent.OutfitLoader)
 local OutfitView = require(script.Parent.OutfitView)
 
@@ -39,8 +40,19 @@ function Feed.start(
 	local moreButton = list.MoreButton
 	local cards: { [any]: any } = {}
 	local canShowOutfits = list.Template.Body:FindFirstChild("Outfit") ~= nil
+	local hasReactions = list.Template:FindFirstChild("Reactions") ~= nil
 	local state: any
+	local likes: any
 	local outfits: any
+
+	local function invoke(name: string, ...: any): any
+		local remote = remotes:WaitForChild(name, REMOTE_TIMEOUT_SECONDS) :: RemoteFunction?
+		if not remote then
+			return { ok = false, code = "SERVER_ERROR" }
+		end
+		local succeeded, response = pcall(remote.InvokeServer, remote, ...)
+		return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
+	end
 
 	local function connectDelete(button: any, postId: number)
 		local confirming = false
@@ -83,6 +95,11 @@ function Feed.start(
 		if post.authorId == Players.LocalPlayer.UserId then
 			connectDelete(card.DeleteButton, post.id)
 		end
+		if hasReactions then
+			card.Reactions.LikeButton.Activated:Connect(function()
+				likes:toggle(post)
+			end)
+		end
 		card.Visible = true
 		card.Parent = list
 		return card
@@ -114,6 +131,13 @@ function Feed.start(
 		end
 	end
 
+	local function renderReactions(card: any, post: any)
+		local errorCode = likes.errors[post]
+		card.Reactions.LikeButton.Text = `{if post.liked then "♥" else "♡"} {math.max(0, post.likeCount)}`
+		card.Reactions.NoticeLabel.Text = if errorCode then Errors.messageFor(errorCode) else ""
+		card.Reactions.NoticeLabel.Visible = errorCode ~= nil
+	end
+
 	local function renderCards(width: number, cardHeight: number): number
 		local first, last =
 			FeedState.visibleRange(list.CanvasPosition.Y, list.AbsoluteWindowSize.Y, cardHeight, #state.posts)
@@ -137,6 +161,9 @@ function Feed.start(
 			card.Position = UDim2.fromOffset(0, (index - 1) * cardHeight)
 			if canShowOutfits then
 				renderOutfit(card, post)
+			end
+			if hasReactions then
+				renderReactions(card, post)
 			end
 		end
 		return last
@@ -172,17 +199,8 @@ function Feed.start(
 		end
 	end
 
-	state = FeedState.new({
-		invoke = function(name: string, ...: any): any
-			local remote = remotes:WaitForChild(name, REMOTE_TIMEOUT_SECONDS) :: RemoteFunction?
-			if not remote then
-				return { ok = false, code = "SERVER_ERROR" }
-			end
-			local succeeded, response = pcall(remote.InvokeServer, remote, ...)
-			return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
-		end,
-		changed = render,
-	})
+	state = FeedState.new({ invoke = invoke, changed = render })
+	likes = LikeState.new({ invoke = invoke, changed = render })
 	outfits = OutfitLoader.new({ create = OutfitView.create, changed = render })
 
 	list.Template.Visible = false
