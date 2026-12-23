@@ -12,6 +12,7 @@ local Posts = require(script.Posts)
 local Profiles = require(script.Profiles)
 local Registration = require(script.Registration)
 local TextSubmission = require(script.TextSubmission)
+local UserLists = require(script.UserLists)
 
 local registration = Registration.new({
 	sync = function(player: Player)
@@ -90,6 +91,15 @@ local profiles = Profiles.new({
 	request = Backend.request,
 })
 
+local userLists = UserLists.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+	now = os.clock,
+	wait = task.wait,
+})
+
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 
@@ -160,6 +170,21 @@ setBio.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, b
 	return { ok = result.ok, bio = if result.ok then result.data.bio else nil, code = result.code }
 end)
 setBio.Parent = remotes
+
+for name, load in {
+	SearchUsers = userLists.search,
+	GetFollowers = userLists.followers,
+	GetFollowing = userLists.following,
+} do
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = name
+	remote.OnServerInvoke = function(player: Player, value: any, cursor: any)
+		local result = load(userLists, player, value, cursor)
+		local data = result.data or {}
+		return { ok = result.ok, users = data.users, nextCursor = data.nextCursor, code = result.code }
+	end
+	remote.Parent = remotes
+end
 remotes.Parent = ReplicatedStorage
 
 local function onPlayerAdded(player: Player)
@@ -175,6 +200,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	textSubmission:remove(player.UserId)
 	posts:remove(player.UserId)
 	profiles:remove(player.UserId)
+	userLists:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
