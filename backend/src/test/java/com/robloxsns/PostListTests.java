@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,13 +50,23 @@ class PostListTests {
 	@Value("${SERVER_SECRET}")
 	private String serverSecret;
 
+	private long topicId;
+
 	@BeforeEach
 	void resetUsers() {
 		jdbc.update("DELETE FROM users");
+		jdbc.update("DELETE FROM daily_topics");
+		topicId = insertTopic(LocalDate.of(2025, 12, 23));
 		insertUser(VIEWER, "viewer");
 		insertUser(AUTHOR, "minsu_.01");
 		insertUser(OTHER, "other");
 		insertUser(STRANGER, "stranger");
+	}
+
+	@AfterEach
+	void deleteUsersAndTopics() {
+		jdbc.update("DELETE FROM users");
+		jdbc.update("DELETE FROM daily_topics");
 	}
 
 	@Test
@@ -70,12 +82,12 @@ class PostListTests {
 				{"userId": %d, "handle": "minsu_.01", "bio": "코디 기록장", "postCount": 1, "followerCount": 2,
 				"followingCount": 1, "isFollowing": %s, "posts": [{"id": %d, "authorId": %d,
 				"authorHandle": "minsu_.01", "type": "TEXT_CARD", "outfit": null, "bgPreset": "MINT", "caption": "글",
-				"topicId": 7, "likeCount": 3, "commentCount": 2, "createdAt": 1766448000}], "nextCursor": null}""";
+				"topicId": %d, "likeCount": 3, "commentCount": 2, "createdAt": 1766448000}], "nextCursor": null}""";
 
 		list(VIEWER, PROFILE).andExpect(status().isOk())
-			.andExpect(content().json(expected.formatted(AUTHOR, true, card, AUTHOR), JsonCompareMode.STRICT));
+			.andExpect(content().json(expected.formatted(AUTHOR, true, card, AUTHOR, topicId), JsonCompareMode.STRICT));
 		list(STRANGER, PROFILE).andExpect(status().isOk())
-			.andExpect(content().json(expected.formatted(AUTHOR, false, card, AUTHOR), JsonCompareMode.STRICT));
+			.andExpect(content().json(expected.formatted(AUTHOR, false, card, AUTHOR, topicId), JsonCompareMode.STRICT));
 	}
 
 	@Test
@@ -197,8 +209,8 @@ class PostListTests {
 		block(AUTHOR, OTHER);
 		String expected = """
 				{"posts": [{"id": %d, "authorId": %d, "authorHandle": "minsu_.01", "type": "TEXT_CARD",
-				"outfit": null, "bgPreset": "MINT", "caption": "글", "topicId": 7, "likeCount": 3, "commentCount": 2,
-				"createdAt": 1766448000}], "nextCursor": null}""".formatted(post, AUTHOR);
+				"outfit": null, "bgPreset": "MINT", "caption": "글", "topicId": %d, "likeCount": 3, "commentCount": 2,
+				"createdAt": 1766448000}], "nextCursor": null}""".formatted(post, AUTHOR, topicId);
 
 		for (long viewer : List.of(VIEWER, OTHER, STRANGER)) {
 			list(viewer, ALL).andExpect(status().isOk())
@@ -214,11 +226,12 @@ class PostListTests {
 		long otherTopic = insertPost(AUTHOR, false);
 		long withoutTopic = insertPost(AUTHOR, false);
 		long third = insertPost(AUTHOR, false);
-		jdbc.update("UPDATE posts SET topic_id = 8 WHERE id = ?", otherTopic);
+		jdbc.update("UPDATE posts SET topic_id = ? WHERE id = ?", insertTopic(LocalDate.of(2025, 12, 24)),
+				otherTopic);
 		jdbc.update("UPDATE posts SET topic_id = NULL WHERE id = ?", withoutTopic);
 
-		expectPage(list(VIEWER, ALL + "topicId=7&limit=2"), List.of(third, second), second);
-		expectPage(list(VIEWER, ALL + "topicId=7&limit=2&cursor=" + second), List.of(first), null);
+		expectPage(list(VIEWER, ALL + "topicId=" + topicId + "&limit=2"), List.of(third, second), second);
+		expectPage(list(VIEWER, ALL + "topicId=" + topicId + "&limit=2&cursor=" + second), List.of(first), null);
 		expectPage(list(VIEWER, ALL + "topicId=999"), List.of(), null);
 	}
 
@@ -256,12 +269,17 @@ class PostListTests {
 		jdbc.update("INSERT INTO users (roblox_user_id, roblox_username, handle) VALUES (?, 'user', ?)", id, handle);
 	}
 
+	private long insertTopic(LocalDate date) {
+		return jdbc.queryForObject("INSERT INTO daily_topics (topic_date, title) VALUES (?, '주제') RETURNING id",
+				Long.class, date);
+	}
+
 	private long insertPost(long authorId, boolean hidden) {
 		return jdbc.queryForObject("""
 				INSERT INTO posts (author_id, post_type, bg_preset, caption, topic_id, like_count, comment_count,
 				    is_hidden, created_at)
-				VALUES (?, 'TEXT_CARD', 'MINT', '글', 7, 3, 2, ?, to_timestamp(1766448000)) RETURNING id
-				""", Long.class, authorId, hidden);
+				VALUES (?, 'TEXT_CARD', 'MINT', '글', ?, 3, 2, ?, to_timestamp(1766448000)) RETURNING id
+				""", Long.class, authorId, topicId, hidden);
 	}
 
 	private void follow(long followerId, long followingId) {

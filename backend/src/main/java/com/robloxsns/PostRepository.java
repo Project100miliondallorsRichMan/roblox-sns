@@ -26,13 +26,14 @@ class PostRepository {
 	Post insert(long authorId, String authorHandle, PostRequest request) {
 		JsonNode outfit = request.type().equals("OUTFIT") ? request.outfit() : null;
 		return jdbc.queryForObject("""
-				INSERT INTO posts (author_id, post_type, outfit_data, bg_preset, caption)
-				VALUES (?, ?, CAST(? AS jsonb), ?, ?)
+				INSERT INTO posts (author_id, post_type, outfit_data, bg_preset, caption, topic_id)
+				VALUES (?, ?, CAST(? AS jsonb), ?, ?, ?)
 				RETURNING id, created_at
 				""", (rs, row) -> new Post(rs.getLong("id"), authorId, authorHandle, request.type(), outfit,
-				request.bgPreset(), request.caption(), null, 0, 0,
+				request.bgPreset(), request.caption(), request.topicId(), 0, 0,
 				rs.getObject("created_at", OffsetDateTime.class).toEpochSecond()), authorId, request.type(),
-				outfit == null ? null : outfit.toString(), request.bgPreset(), request.caption());
+				outfit == null ? null : outfit.toString(), request.bgPreset(), request.caption(),
+				request.topicId());
 	}
 
 	boolean deleteByAuthor(long postId, long authorId) {
