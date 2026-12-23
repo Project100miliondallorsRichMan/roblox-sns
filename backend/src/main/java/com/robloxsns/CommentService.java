@@ -1,5 +1,7 @@
 package com.robloxsns;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,25 @@ class CommentService {
 		comments.refreshCount(postId);
 		users.startTextCooldown(userId);
 		return comment;
+	}
+
+	@Transactional
+	void delete(long userId, long commentId) {
+		lockUser(userId);
+		long postId = comments.lockPostOfDeletableComment(commentId, userId).orElseThrow(this::notFound);
+		require(comments.delete(commentId), HttpStatus.NOT_FOUND, "NOT_FOUND");
+		comments.refreshCount(postId);
+	}
+
+	CommentPage findByPost(long postId, Long cursor, int limit) {
+		require(limit >= 1 && limit <= 50 && (cursor == null || cursor > 0), HttpStatus.BAD_REQUEST,
+				"INVALID_REQUEST");
+		require(comments.existsVisiblePost(postId), HttpStatus.NOT_FOUND, "NOT_FOUND");
+		List<Comment> found = comments.findByPost(postId, cursor == null ? Long.MAX_VALUE : cursor, limit + 1);
+		if (found.size() <= limit) {
+			return new CommentPage(found, null);
+		}
+		return new CommentPage(found.subList(0, limit), found.get(limit - 1).id());
 	}
 
 	private HandleState lockUser(long userId) {

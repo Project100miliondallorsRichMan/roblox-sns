@@ -1,8 +1,11 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -31,6 +34,8 @@ class CommentApiTests {
 
 	private static final long POST_AUTHOR = 5_000_000_001L;
 
+	private static final long OTHER = 5_000_000_002L;
+
 	@Autowired
 	private MockMvc mvc;
 
@@ -47,6 +52,7 @@ class CommentApiTests {
 		deleteUsers();
 		insertUser(COMMENTER, "minsu_01");
 		insertUser(POST_AUTHOR, "author");
+		insertUser(OTHER, "other");
 		postId = insertPost();
 	}
 
@@ -110,6 +116,67 @@ class CommentApiTests {
 		assertThat(jdbc.queryForObject("SELECT content FROM comments", String.class)).isEqualTo("😀".repeat(100));
 	}
 
+	@Test
+	void deletesCommentOnlyByCommentAuthorOrPostAuthor() throws Exception {
+		long first = insertComment(false);
+		long second = insertComment(false);
+		insertComment(false);
+		jdbc.update("UPDATE posts SET comment_count = 3");
+
+		expectError(remove(OTHER, first), 404, "NOT_FOUND");
+		expectError(remove(OTHER + 1, first), 404, "USER_NOT_FOUND");
+		assertThat(findCommentCount()).isEqualTo(3);
+
+		jdbc.update("UPDATE users SET status = 'SUSPENDED' WHERE roblox_user_id = ?", COMMENTER);
+		remove(COMMENTER, first).andExpect(status().isOk())
+			.andExpect(content().json("{}", JsonCompareMode.STRICT));
+		assertThat(findCommentCount()).isEqualTo(2);
+		remove(POST_AUTHOR, second).andExpect(status().isOk());
+		assertThat(findCommentCount()).isEqualTo(1);
+		expectError(remove(COMMENTER, first), 404, "NOT_FOUND");
+	}
+
+	@Test
+	void readsVisibleCommentsOnceAcrossPages() throws Exception {
+		long first = insertComment(false);
+		long second = insertComment(false);
+		insertComment(true);
+		long third = insertComment(false);
+		create(postId, "\"a\"").andExpect(status().isOk());
+		assertThat(findCommentCount()).isEqualTo(4);
+		long fourth = jdbc.queryForObject("SELECT max(id) FROM comments", Long.class);
+
+		expectPage(list(postId, "limit=2"), List.of(fourth, third), third);
+		expectPage(list(postId, "limit=2&cursor=" + third), List.of(second, first), null);
+		list(postId, "cursor=" + second).andExpect(content().json("""
+				{"comments": [{"id": %d, "authorId": %d, "authorHandle": "minsu_01", "content": "댓글",
+				"createdAt": 1766448000}], "nextCursor": null}
+				""".formatted(first, COMMENTER), JsonCompareMode.STRICT));
+	}
+
+	@Test
+	void appliesListLimitsAndRejectsMissingOrHiddenPost() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			insertComment(false);
+		}
+		list(postId, "").andExpect(jsonPath("$.comments.length()").value(20));
+		list(postId, "limit=50").andExpect(jsonPath("$.comments.length()").value(21));
+		for (String invalid : List.of("limit=0", "limit=51", "cursor=0", "cursor=-1")) {
+			expectError(list(postId, invalid), 400, "INVALID_REQUEST");
+		}
+		expectError(list(postId + 1, ""), 404, "NOT_FOUND");
+		jdbc.update("UPDATE posts SET is_hidden = true");
+		expectError(list(postId, ""), 404, "NOT_FOUND");
+	}
+
+	private void expectPage(ResultActions result, List<Long> commentIds, Long nextCursor) throws Exception {
+		result.andExpect(status().isOk()).andExpect(jsonPath("$.comments.length()").value(commentIds.size()));
+		for (int i = 0; i < commentIds.size(); i++) {
+			result.andExpect(jsonPath("$.comments[" + i + "].id").value(commentIds.get(i)));
+		}
+		assertThat(result.andReturn().getResponse().getContentAsString()).contains("\"nextCursor\":" + nextCursor);
+	}
+
 	private void expectError(ResultActions result, int status, String code) throws Exception {
 		result.andExpect(status().is(status))
 			.andExpect(content().json("{\"code\": \"%s\"}".formatted(code), JsonCompareMode.STRICT));
@@ -126,6 +193,16 @@ class CommentApiTests {
 			.content(json));
 	}
 
+	private ResultActions list(long postId, String query) throws Exception {
+		return mvc.perform(get("/api/posts/" + postId + "/comments?" + query).header("X-Server-Secret", serverSecret)
+			.header("X-Roblox-User-Id", OTHER));
+	}
+
+	private ResultActions remove(long userId, long commentId) throws Exception {
+		return mvc.perform(delete("/api/comments/{id}", commentId).header("X-Server-Secret", serverSecret)
+			.header("X-Roblox-User-Id", userId));
+	}
+
 	private void insertUser(long id, String handle) {
 		jdbc.update("INSERT INTO users (roblox_user_id, roblox_username, handle) VALUES (?, 'user', ?)", id, handle);
 	}
@@ -135,6 +212,13 @@ class CommentApiTests {
 				INSERT INTO posts (author_id, post_type, bg_preset, caption) VALUES (?, 'TEXT_CARD', 'MINT', '글')
 				RETURNING id
 				""", Long.class, POST_AUTHOR);
+	}
+
+	private long insertComment(boolean hidden) {
+		return jdbc.queryForObject("""
+				INSERT INTO comments (post_id, author_id, content, is_hidden, created_at)
+				VALUES (?, ?, '댓글', ?, to_timestamp(1766448000)) RETURNING id
+				""", Long.class, postId, COMMENTER, hidden);
 	}
 
 	private int findCommentCount() {
