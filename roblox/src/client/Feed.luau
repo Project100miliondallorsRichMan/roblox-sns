@@ -8,6 +8,7 @@ local FeedState = require(script.Parent.FeedState)
 local REMOTE_TIMEOUT_SECONDS = 5
 local DEFAULT_CARD_COLOR = Color3.fromRGB(128, 128, 128)
 local DARK_TEXT_COLOR = Color3.fromRGB(26, 26, 26)
+local EMPTY_TOPIC_MESSAGE = "아직 참여한 글이 없어요"
 local EMPTY_MESSAGES = {
 	ALL = "아직 올라온 글이 없어요",
 	FOLLOWING = "팔로우한 유저의 글이 아직 없어요",
@@ -20,7 +21,11 @@ local function textColorOn(background: Color3): Color3
 	return if brightness > 0.5 then DARK_TEXT_COLOR else Color3.new(1, 1, 1)
 end
 
-function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: string) -> ())?): { add: (post: any) -> () }?
+function Feed.start(
+	app: ScreenGui,
+	remotes: Folder,
+	openProfile: ((handle: string) -> ())?
+): { add: (post: any) -> (), showTopic: (topicId: number) -> () }?
 	local screen = (app:FindFirstChild("Content") :: any).Feed
 	local list = screen:FindFirstChild("List")
 	if not list then
@@ -98,7 +103,7 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 
 	local function render()
 		for name, tab in tabs do
-			tab.Indicator.Visible = name == state.tab
+			tab.Indicator.Visible = name == state.tab and not state.topicId
 		end
 		local width = list.AbsoluteWindowSize.X
 		if width == 0 then
@@ -112,7 +117,7 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 		moreButton.Text = if state.loading
 			then "불러오는 중..."
 			elseif state.errorCode then Errors.messageFor(state.errorCode)
-			elseif isEmpty then EMPTY_MESSAGES[state.tab]
+			elseif isEmpty then if state.topicId then EMPTY_TOPIC_MESSAGE else EMPTY_MESSAGES[state.tab]
 			else "더 보기"
 		moreButton.Visible = state.loading or state.errorCode ~= nil or state.nextCursor ~= nil or isEmpty
 		moreButton.Interactable = not state.loading and not isEmpty
@@ -144,16 +149,22 @@ function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: stri
 	moreButton.Activated:Connect(function()
 		state:loadMore()
 	end)
+	local function show(tab: string, topicId: number?)
+		list.CanvasPosition = Vector2.zero
+		state:select(tab, topicId)
+	end
 	for name, tab in tabs do
 		tab.Activated:Connect(function()
-			list.CanvasPosition = Vector2.zero
-			state:select(name)
+			show(name)
 		end)
 	end
 	task.spawn(state.select, state, "ALL")
 	return {
 		add = function(post: any)
 			state:add(post)
+		end,
+		showTopic = function(topicId: number)
+			show("ALL", topicId)
 		end,
 	}
 end

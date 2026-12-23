@@ -11,6 +11,7 @@ function FeedState.new(deps: Deps)
 	return setmetatable({
 		deps = deps,
 		tab = "ALL",
+		topicId = nil :: number?,
 		posts = {} :: { any },
 		nextCursor = nil :: number?,
 		isLoaded = false,
@@ -42,7 +43,7 @@ local function request(self: any): any
 	local requested, response
 	repeat
 		requested = self.version
-		response = self.deps.invoke("GetFeed", { tab = self.tab, cursor = self.nextCursor })
+		response = self.deps.invoke("GetFeed", { tab = self.tab, topicId = self.topicId, cursor = self.nextCursor })
 	until requested == self.version
 	return response
 end
@@ -70,9 +71,10 @@ local function load(self: any)
 	self.deps.changed()
 end
 
-function FeedState.select(self: any, tab: string)
+function FeedState.select(self: any, tab: string, topicId: number?)
 	self.version += 1
 	self.tab = tab
+	self.topicId = topicId
 	self.posts = {}
 	self.nextCursor = nil
 	self.isLoaded = false
@@ -88,7 +90,8 @@ function FeedState.loadMore(self: any)
 end
 
 function FeedState.add(self: any, post: any)
-	if self.tab == "ALL" and not indexOf(self.posts, post.id) then
+	local belongs = self.tab == "ALL" and (self.topicId == nil or post.topicId == self.topicId)
+	if belongs and not indexOf(self.posts, post.id) then
 		table.insert(self.posts, 1, post)
 		self.deps.changed()
 	end
