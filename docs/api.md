@@ -283,6 +283,7 @@
 - 백엔드의 `null`은 화면에 `nil`로 전달됩니다. 게시물, 댓글, 프로필의 필드는 백엔드와 같고, 게시물에만 보는 유저의 `liked: boolean`을 더합니다.
 - 코디 정보는 로블록스 서버가 직접 읽습니다. `SetFollow`의 `userId`는 팔로우할 상대이며, 요청한 유저는 항상 `player.UserId`로 정합니다.
 - 로블록스 서버는 `hiddenUserIds`에 있는 유저의 글과 댓글을 빼고 보내며, 그 유저의 프로필은 `NOT_FOUND`로 응답합니다. 그래서 `posts`와 `comments`가 비어 있어도 다음 페이지가 있을 수 있습니다. 화면은 `nextCursor`로만 끝을 판단합니다.
+- `SearchUsers`, `GetFollowers`, `GetFollowing`은 같은 요청이 처리 중이면 그 결과를 함께 기다리고, 10초 안의 같은 요청에는 저장해 둔 결과를 보냅니다. 새 요청은 Remote마다 2초에 한 번만 처리하고, 더 빠르면 `SERVER_ERROR`를 보냅니다. 화면은 입력이 멈춘 뒤 검색합니다.
 - `SetLike`의 성공은 저장 완료가 아니라 접수입니다. 로블록스 서버가 5초 단위로 모아 보냅니다.
 - 텍스트는 길이(`INVALID_TEXT`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사합니다. 필터링 결과가 원문과 다르면 `###`로 바꿔 저장하지 않고 거부합니다.
 
