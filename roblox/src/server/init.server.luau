@@ -9,6 +9,7 @@ local Handle = require(script.Handle)
 local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
 local Posts = require(script.Posts)
+local Profiles = require(script.Profiles)
 local Registration = require(script.Registration)
 local TextSubmission = require(script.TextSubmission)
 
@@ -48,8 +49,14 @@ end
 
 local textSubmission = TextSubmission.new({ filter = filterText, now = os.clock })
 
-local function submitText(player: Player, text: any, maxLength: number, save: (string) -> Backend.Result)
-	return textSubmission:submit(player, text, maxLength, save)
+local function submitText(
+	player: Player,
+	text: any,
+	maxLength: number,
+	save: (string) -> Backend.Result,
+	allowBlank: boolean?
+)
+	return textSubmission:submit(player, text, maxLength, save, allowBlank)
 end
 
 local handle = Handle.new({
@@ -70,6 +77,14 @@ local posts = Posts.new({
 	end,
 	readOutfit = function(userId: number)
 		return Outfit.fromDescription(Players:GetHumanoidDescriptionFromUserIdAsync(userId))
+	end,
+	submitText = submitText,
+	request = Backend.request,
+})
+
+local profiles = Profiles.new({
+	get = function(userId: number)
+		return registration:get(userId)
 	end,
 	submitText = submitText,
 	request = Backend.request,
@@ -121,6 +136,14 @@ deletePost.OnServerInvoke = function(player: Player, postId: any)
 	return { ok = result.ok, code = result.code }
 end
 deletePost.Parent = remotes
+
+local setBio = Instance.new("RemoteFunction")
+setBio.Name = "SetBio"
+setBio.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, bio: any)
+	local result = profiles:setBio(player, bio)
+	return { ok = result.ok, bio = if result.ok then result.data.bio else nil, code = result.code }
+end)
+setBio.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local function onPlayerAdded(player: Player)

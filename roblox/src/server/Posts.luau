@@ -1,6 +1,7 @@
 --!strict
+local Requests = require("./Requests")
+
 local MAX_CAPTION_LENGTH = 150
-local MAX_ID = 2 ^ 53
 local BG_PRESETS = { "CORAL", "AMBER", "MINT", "SKY", "LAVENDER", "CHARCOAL" }
 
 type Result = { ok: boolean, data: any?, code: string? }
@@ -15,32 +16,11 @@ type Deps = {
 local Posts = {}
 Posts.__index = Posts
 
-local function isId(value: any): boolean
-	return type(value) == "number" and value >= 1 and value <= MAX_ID and value % 1 == 0
-end
-
 local function isValid(value: any): boolean
-	if type(value) ~= "table" or not (value.topicId == nil or isId(value.topicId)) then
+	if type(value) ~= "table" or not (value.topicId == nil or Requests.isId(value.topicId)) then
 		return false
 	end
 	return value.type == "OUTFIT" or (value.type == "TEXT_CARD" and table.find(BG_PRESETS, value.bgPreset) ~= nil)
-end
-
-local function runExclusive(pending: { [number]: any }, userId: number, work: () -> Result): Result
-	if pending[userId] then
-		return { ok = false, code = "SERVER_ERROR" }
-	end
-	local current = {}
-	pending[userId] = current
-	local succeeded, result = pcall(work)
-	if pending[userId] == current then
-		pending[userId] = nil
-	end
-	if not succeeded then
-		warn(`게시물 처리 실패: {result}`)
-		return { ok = false, code = "SERVER_ERROR" }
-	end
-	return result
 end
 
 function Posts.new(deps: Deps)
@@ -70,7 +50,7 @@ function Posts.create(self: any, player: Player, value: any): Result
 		return result
 	end
 
-	return runExclusive(self.creating, userId, function()
+	return Requests.runExclusive(self.creating, userId, function()
 		if isOutfit and (value.caption == nil or value.caption == "") then
 			return save(nil)
 		end
@@ -79,10 +59,10 @@ function Posts.create(self: any, player: Player, value: any): Result
 end
 
 function Posts.delete(self: any, player: Player, postId: any): Result
-	if not isId(postId) then
+	if not Requests.isId(postId) then
 		return { ok = false, code = "SERVER_ERROR" }
 	end
-	return runExclusive(self.deleting, player.UserId, function()
+	return Requests.runExclusive(self.deleting, player.UserId, function()
 		return self.deps.request("DELETE", string.format("/api/posts/%d", postId), player.UserId)
 	end)
 end
