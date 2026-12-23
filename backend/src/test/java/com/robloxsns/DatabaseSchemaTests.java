@@ -73,6 +73,67 @@ class DatabaseSchemaTests {
 		assertThat(jdbc.queryForList("SELECT blocker_id FROM user_blocks", Long.class)).containsExactly(2L);
 	}
 
+	@Test
+	void savesValidOutfitAndTextCard() {
+		insertUser(1, null);
+		insertPost(1, "OUTFIT", "{}", null, null);
+		insertPost(1, "OUTFIT", "{}", null, "코디 설명");
+		insertPost(1, "TEXT_CARD", null, "MINT", "오늘은 초록");
+
+		assertThat(jdbc.queryForList("SELECT post_type FROM posts ORDER BY id", String.class))
+			.containsExactly("OUTFIT", "OUTFIT", "TEXT_CARD");
+	}
+
+	@Test
+	void rejectsPostWithoutRequiredContent() {
+		insertUser(1, null);
+
+		assertThatThrownBy(() -> insertPost(1, "OUTFIT", null, null, "설명"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("posts_content_matches_type");
+		assertThatThrownBy(() -> insertPost(1, "TEXT_CARD", null, null, "설명"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("posts_content_matches_type");
+	}
+
+	@Test
+	void rejectsUnknownBgPreset() {
+		insertUser(1, null);
+
+		assertThatThrownBy(() -> insertPost(1, "TEXT_CARD", null, "PINK", "설명"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("posts_bg_preset_check");
+	}
+
+	@Test
+	void rejectsDuplicateFollowAndSelfFollow() {
+		insertUser(1, null);
+		insertUser(2, null);
+		insertFollow(1, 2);
+
+		assertThatThrownBy(() -> insertFollow(1, 2)).isInstanceOf(DuplicateKeyException.class)
+			.hasMessageContaining("follows_pkey");
+		assertThatThrownBy(() -> insertFollow(1, 1)).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("follows_no_self_follow");
+	}
+
+	@Test
+	void deletesPostsAndFollowsWithUser() {
+		insertUser(1, null);
+		insertUser(2, null);
+		insertUser(3, null);
+		insertPost(1, "OUTFIT", "{}", null, null);
+		insertPost(2, "OUTFIT", "{}", null, null);
+		insertFollow(1, 2);
+		insertFollow(3, 1);
+		insertFollow(2, 3);
+
+		jdbc.update("DELETE FROM users WHERE roblox_user_id = 1");
+
+		assertThat(jdbc.queryForList("SELECT author_id FROM posts", Long.class)).containsExactly(2L);
+		assertThat(jdbc.queryForList("SELECT follower_id FROM follows", Long.class)).containsExactly(2L);
+	}
+
 	private void insertUser(long id, String handle) {
 		jdbc.update("INSERT INTO users (roblox_user_id, roblox_username, handle) VALUES (?, ?, ?)", id, "user" + id,
 				handle);
@@ -80,6 +141,15 @@ class DatabaseSchemaTests {
 
 	private void insertBlock(long blockerId, long blockedId) {
 		jdbc.update("INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)", blockerId, blockedId);
+	}
+
+	private void insertPost(long authorId, String type, String outfit, String bgPreset, String caption) {
+		jdbc.update("INSERT INTO posts (author_id, post_type, outfit_data, bg_preset, caption) "
+				+ "VALUES (?, ?, CAST(? AS jsonb), ?, ?)", authorId, type, outfit, bgPreset, caption);
+	}
+
+	private void insertFollow(long followerId, long followingId) {
+		jdbc.update("INSERT INTO follows (follower_id, following_id) VALUES (?, ?)", followerId, followingId);
 	}
 
 }
