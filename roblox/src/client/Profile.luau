@@ -3,6 +3,7 @@
 local Errors = require(script.Parent.Errors)
 local ProfileEdit = require(script.Parent.ProfileEdit)
 local ProfileGrid = require(script.Parent.ProfileGrid)
+local Screens = require(script.Parent.Screens)
 local UserList = require(script.Parent.UserList)
 
 local REMOTE_TIMEOUT_SECONDS = 5
@@ -141,7 +142,7 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 		profile = nil
 		loadError = nil
 		grid.CanvasPosition = Vector2.zero
-		screen.Visible = true
+		Screens.show(app, "Profile")
 		render()
 		load()
 	end
@@ -169,6 +170,7 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 
 	screen.Visible = false
 	grid.Template.Visible = false
+	screen:GetPropertyChangedSignal("Visible"):Connect(renderGrid)
 	grid:GetPropertyChangedSignal("CanvasPosition"):Connect(renderGrid)
 	grid:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(renderGrid)
 	for _, button in app:GetDescendants() do
@@ -187,7 +189,9 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 		load()
 	end)
 	ProfileEdit.start(app, remotes, function()
-		open(nil)
+		if targetHandle == nil or targetHandle == myHandle then
+			open(nil)
+		end
 	end)
 	local userList = UserList.start(app, remotes, open)
 	local function connectList(buttonName: string, openList: (userId: number) -> ())

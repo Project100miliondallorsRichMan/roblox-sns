@@ -2,6 +2,7 @@
 
 local Errors = require(script.Parent.Errors)
 local PostForm = require(script.Parent.PostForm)
+local Screens = require(script.Parent.Screens)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 
@@ -38,6 +39,7 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 	local canShareContent: boolean? = nil
 	local checking = false
 	local saving = false
+	local failedWhileHidden = false
 
 	local function render()
 		local restricted = canShareContent == false
@@ -63,13 +65,16 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 		if compose.Visible then
 			return
 		end
-		compose.Visible = true
-		if checking then
+		Screens.show(app, "Compose")
+		if checking or saving then
 			return
 		end
 		checking = true
 		canShareContent = nil
-		errorLabel.Text = ""
+		if not failedWhileHidden then
+			errorLabel.Text = ""
+		end
+		failedWhileHidden = false
 		render()
 		local me = invoke(remotes, "GetMe")
 		checking = false
@@ -102,6 +107,7 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 			compose.Visible = false
 		else
 			errorLabel.Text = Errors.messageFor(response.code)
+			failedWhileHidden = not compose.Visible
 		end
 		render()
 	end
