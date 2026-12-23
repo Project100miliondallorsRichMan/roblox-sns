@@ -1,6 +1,7 @@
 --!strict
 
 local Errors = require(script.Parent.Errors)
+local ProfileEdit = require(script.Parent.ProfileEdit)
 local ProfileGrid = require(script.Parent.ProfileGrid)
 
 local REMOTE_TIMEOUT_SECONDS = 5
@@ -183,6 +184,9 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 	screen.MoreButton.Activated:Connect(function()
 		render()
 		load()
+	end)
+	ProfileEdit.start(app, remotes, function()
+		open(nil)
 	end)
 	return { open = open }
 end
