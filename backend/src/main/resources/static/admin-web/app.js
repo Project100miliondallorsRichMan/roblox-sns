@@ -103,6 +103,7 @@ function createReportItem(report) {
   const item = element("report").content.firstElementChild.cloneNode(true);
   const part = (name) => item.querySelector(`.${name}`);
   const { label, path } = TARGETS[report.targetType];
+  item.dataset.target = `${report.targetType}/${report.targetId}`;
   part("target").textContent = label;
   part("text").textContent = report.targetDeleted ? "삭제됨" : (report.targetText ?? "글 없음");
   part("hidden-state").textContent = report.targetHidden ? "숨김" : "숨기지 않음";
@@ -110,9 +111,9 @@ function createReportItem(report) {
   part("time").textContent = new Date(report.createdAt * 1000).toLocaleString("ko-KR");
   part("accept").hidden = Boolean(path);
   part("delete").hidden = !path;
-  part("dismiss").addEventListener("click", () => closeReport(report, item, "DISMISSED"));
-  part("accept").addEventListener("click", () => closeReport(report, item, "ACCEPTED"));
-  part("confirm-delete").addEventListener("click", () => closeReport(report, item, "ACCEPTED"));
+  part("dismiss").addEventListener("click", () => closeReport(report, "DISMISSED"));
+  part("accept").addEventListener("click", () => closeReport(report, "ACCEPTED"));
+  part("confirm-delete").addEventListener("click", () => closeReport(report, "ACCEPTED"));
   part("cancel").addEventListener("click", () => (part("confirm").hidden = true));
   part("delete").addEventListener("click", () => {
     part("confirm").hidden = false;
@@ -121,11 +122,12 @@ function createReportItem(report) {
   return item;
 }
 
-async function closeReport(report, item, status) {
+async function closeReport(report, status) {
   const { path } = TARGETS[report.targetType];
   if (path && !(await changeTarget(`${path}/${report.targetId}`, status))) return;
   if (!(await request("PATCH", `/admin/reports/${report.id}`, { status }))) return;
-  item.remove();
+  const sameTarget = `[data-target="${report.targetType}/${report.targetId}"]`;
+  element("report-list").querySelectorAll(sameTarget).forEach((item) => item.remove());
   showReportEnd();
   showMessage("신고를 처리했습니다.");
 }
