@@ -230,7 +230,7 @@
 {
   "reports": [{
     "id": 9, "reporterId": 123, "targetType": "POST", "targetId": 101, "reason": "...",
-    "status": "OPEN", "createdAt": 1766448000, "targetText": "오늘은 초록", "targetHidden": true
+    "status": "OPEN", "createdAt": 1766448000, "targetText": "오늘은 초록", "targetHidden": true, "targetDeleted": false
   }],
   "nextCursor": null
 }
@@ -242,7 +242,7 @@
 - `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
 - `createdAt`: 초 단위 Unix 시각입니다.
 - `targetText`는 신고 대상의 글이고, `targetHidden`은 신고 대상이 숨김 상태인지입니다. 숨김 글과 숨김 댓글의 신고도 보냅니다.
-- `targetType`이 `USER`이면 `targetText`는 핸들이고 `targetHidden`은 `false`입니다. 대상이 이미 삭제되었으면 `targetText`는 `null`입니다.
+- `targetType`이 `USER`이면 `targetText`는 핸들이고 `targetHidden`은 `false`입니다. 글이 없는 코디이거나 대상이 이미 삭제되었으면 `targetText`는 `null`이고, 삭제 여부는 `targetDeleted`로 구분합니다.
 - 목록은 `id`가 큰 순서이고, `cursor`보다 `id`가 작은 신고를 보냅니다. `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
 - `nextCursor`가 `null`이면 마지막 페이지입니다.
 
