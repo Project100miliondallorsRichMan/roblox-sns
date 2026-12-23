@@ -1,4 +1,5 @@
 local Handle = require("../src/server/Handle")
+local TextSubmission = require("../src/server/TextSubmission")
 
 local PLAYER = { UserId = 7 }
 
@@ -13,14 +14,22 @@ local function setup()
 		end,
 		saveResult = { ok = true, data = { handle = "minsu_01" } },
 	}
+	local function filter(text, userId)
+		assert(userId == PLAYER.UserId)
+		state.filterCalls += 1
+		return state.filter(text)
+	end
+	local function now()
+		return state.time
+	end
+	state.submission = TextSubmission.new({ filter = filter, now = now })
 	state.handle = Handle.new({
 		get = function()
 			return state.session
 		end,
-		filter = function(text, userId)
-			assert(userId == PLAYER.UserId)
-			state.filterCalls += 1
-			return state.filter(text)
+		filter = filter,
+		submitText = function(...)
+			return state.submission:submit(...)
 		end,
 		save = function(player, value)
 			assert(player == PLAYER)
@@ -28,9 +37,7 @@ local function setup()
 			state.saveCalls += 1
 			return state.saveResult
 		end,
-		now = function()
-			return state.time
-		end,
+		now = now,
 	})
 	return state
 end
@@ -127,6 +134,34 @@ tests["처리 중에 나간 유저의 정보는 남지 않는다"] = function()
 	state.handle:remove(PLAYER.UserId)
 	assert(coroutine.resume(thread))
 	assert(state.handle.allowedAt[PLAYER.UserId] == nil)
+end
+
+tests["핸들 변경은 글 작성과 60초 쿨타임을 공유한다"] = function()
+	local state = setup()
+	state.session.handle = "minsu_01"
+	local function submitPost()
+		return state.submission:submit(PLAYER, "글", 150, function()
+			return { ok = true }
+		end)
+	end
+	assert(submitPost().ok)
+	expectCode(state, "minsu_02", "TEXT_COOLDOWN")
+	assert(state.filterCalls == 1 and state.saveCalls == 0)
+	assert(state.session.handle == "minsu_01")
+	state.time += 60
+	assert(state.handle:set(PLAYER, "minsu_02").ok)
+	assert(state.session.handle == "minsu_02" and state.savedValue == "minsu_02")
+	assert(submitPost().code == "TEXT_COOLDOWN")
+end
+
+tests["최초 설정은 쿨타임을 검사하지도 시작하지도 않는다"] = function()
+	local state = setup()
+	state.submission.allowedAt[PLAYER.UserId] = state.time + 30
+	assert(state.handle:set(PLAYER, "minsu_01").ok)
+	state.time += 30
+	assert(state.handle:set(PLAYER, "minsu_02").ok)
+	state.time += 2
+	expectCode(state, "minsu_03", "TEXT_COOLDOWN")
 end
 
 for name, test in tests do

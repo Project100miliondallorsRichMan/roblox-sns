@@ -6,8 +6,11 @@ local TextService = game:GetService("TextService")
 
 local Backend = require(script.Backend)
 local Handle = require(script.Handle)
+local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
+local Posts = require(script.Posts)
 local Registration = require(script.Registration)
+local TextSubmission = require(script.TextSubmission)
 
 local registration = Registration.new({
 	sync = function(player: Player)
@@ -35,17 +38,41 @@ local function accessFor(player: Player)
 	return Policy.read(if player.Parent then policies:ensure(player) else { ok = false })
 end
 
+local function filterText(text: string, userId: number): string
+	return TextService:FilterStringAsync(text, userId):GetNonChatStringForBroadcastAsync()
+end
+
+local function canShareContent(player: Player): boolean
+	return accessFor(player).canShareContent
+end
+
+local textSubmission = TextSubmission.new({ filter = filterText, now = os.clock })
+
+local function submitText(player: Player, text: any, maxLength: number, save: (string) -> Backend.Result)
+	return textSubmission:submit(player, text, maxLength, save)
+end
+
 local handle = Handle.new({
 	get = function(userId: number)
 		return registration:get(userId)
 	end,
-	filter = function(text: string, userId: number)
-		return TextService:FilterStringAsync(text, userId):GetNonChatStringForBroadcastAsync()
-	end,
+	filter = filterText,
+	submitText = submitText,
 	save = function(player: Player, value: string)
 		return Backend.request("PATCH", "/api/users/me/profile", player.UserId, { handle = value })
 	end,
 	now = os.clock,
+})
+
+local posts = Posts.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	readOutfit = function(userId: number)
+		return Outfit.fromDescription(Players:GetHumanoidDescriptionFromUserIdAsync(userId))
+	end,
+	submitText = submitText,
+	request = Backend.request,
 })
 
 local remotes = Instance.new("Folder")
@@ -70,9 +97,7 @@ getMe.Parent = remotes
 
 local setHandle = Instance.new("RemoteFunction")
 setHandle.Name = "SetHandle"
-setHandle.OnServerInvoke = Policy.guard(function(player: Player)
-	return accessFor(player).canShareContent
-end, function(player: Player, value: any)
+setHandle.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, value: any)
 	local result = handle:set(player, value)
 	if result.ok then
 		return { ok = true, handle = result.data.handle }
@@ -80,6 +105,22 @@ end, function(player: Player, value: any)
 	return { ok = false, code = result.code }
 end)
 setHandle.Parent = remotes
+
+local createPost = Instance.new("RemoteFunction")
+createPost.Name = "CreatePost"
+createPost.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, value: any)
+	local result = posts:create(player, value)
+	return { ok = result.ok, post = result.data, code = result.code }
+end)
+createPost.Parent = remotes
+
+local deletePost = Instance.new("RemoteFunction")
+deletePost.Name = "DeletePost"
+deletePost.OnServerInvoke = function(player: Player, postId: any)
+	local result = posts:delete(player, postId)
+	return { ok = result.ok, code = result.code }
+end
+deletePost.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local function onPlayerAdded(player: Player)
@@ -92,6 +133,8 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	registration:remove(player.UserId)
 	policies:remove(player.UserId)
 	handle:remove(player.UserId)
+	textSubmission:remove(player.UserId)
+	posts:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
