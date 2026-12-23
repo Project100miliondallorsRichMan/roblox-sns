@@ -226,12 +226,11 @@
 
 | `reason` | 뜻 |
 |---|---|
-| `SPAM` | 도배, 광고, 사기 |
-| `HARASSMENT` | 괴롭힘, 혐오 |
-| `SEXUAL` | 성적인 내용 |
-| `VIOLENCE` | 폭력, 위협, 자해 |
+| `INAPPROPRIATE` | 부적절한 내용 |
+| `HARASSMENT` | 괴롭힘 |
+| `SPAM` | 스팸 |
 | `PERSONAL_INFO` | 개인정보 노출 |
-| `OTHER` | 그 밖의 문제 |
+| `OTHER` | 기타 |
 
 - 같은 대상을 다시 신고하면 새로 저장하지 않고 `ALREADY_REPORTED`를 보냅니다. 관리자가 이미 처리한 신고도 같습니다.
 - 대상이 없거나 숨김 상태이면 `NOT_FOUND`, 자기 자신이나 자기 글을 신고하면 `INVALID_REQUEST`입니다.
