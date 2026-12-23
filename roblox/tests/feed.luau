@@ -8,6 +8,7 @@ local function setup()
 	local state = {
 		now = 100,
 		paths = {},
+		userIds = {},
 		sessions = { [7] = { hiddenUserIds = {} }, [8] = { hiddenUserIds = {} } },
 	}
 	state.respond = function(path, userId)
@@ -23,6 +24,7 @@ local function setup()
 		request = function(method, path, userId, body, canWait)
 			assert(method == "GET" and body == nil and canWait == true)
 			table.insert(state.paths, path)
+			table.insert(state.userIds, userId)
 			return state.respond(path, userId)
 		end,
 		now = function()
@@ -112,7 +114,7 @@ tests["차단한 유저의 글만 빼고 다음 위치와 다른 유저의 결�
 	state.sessions[7].hiddenUserIds = { 50 }
 	expectPosts(state.feed:page(PLAYER, { tab = "ALL" }), { 92 })
 	expectPosts(state.feed:page(OTHER_PLAYER, { tab = "ALL" }), { 101, 92 }, true)
-	state.sessions[7].hiddenUserIds = { 50, 7 }
+	state.sessions[7].hiddenUserIds = { 50, 0, 7 }
 	expectPosts(state.feed:page(PLAYER, { tab = "ALL" }), {})
 	expectPosts(state.feed:page(PLAYER, { tab = "FOLLOWING" }), {})
 	assert(#state.paths == 2)
@@ -152,6 +154,14 @@ tests["팔로잉 피드는 유저마다 새로 조회하고 주제와 커서는 
 		"/api/posts?tab=ALL&topicId=7&cursor=5000000000",
 	}
 	assert(table.concat(state.paths, "\n") == table.concat(expected, "\n"), table.concat(state.paths, "\n"))
+end
+
+tests["함께 쓰는 조회는 userId 0으로, 팔로잉 피드는 유저의 userId로 보낸다"] = function()
+	local state = setup()
+	state.feed:page(PLAYER, { tab = "ALL" })
+	state.feed:topic(PLAYER)
+	state.feed:page(PLAYER, { tab = "FOLLOWING" })
+	assert(table.concat(state.userIds, ",") == "0,0,7", table.concat(state.userIds, ","))
 end
 
 tests["새 조회는 유저마다 2초 간격을 지키고 실패는 2초 동안 함께 쓴다"] = function()

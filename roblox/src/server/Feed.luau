@@ -59,7 +59,7 @@ local function isCached(self: any, path: string): boolean
 	return entry ~= nil and self.deps.now() < entry.expiresAt
 end
 
-local function loadShared(self: any, path: string, userId: number): Result
+local function loadShared(self: any, path: string): Result
 	local deps: Deps = self.deps
 	if isCached(self, path) then
 		local cached: Entry = self.entries[path]
@@ -76,7 +76,7 @@ local function loadShared(self: any, path: string, userId: number): Result
 	end
 	local entry: Entry = { expiresAt = math.huge }
 	self.entries[path] = entry
-	local result = fetch(deps, path, userId)
+	local result = fetch(deps, path, 0)
 	entry.result = result
 	entry.expiresAt = deps.now() + if result.ok then CACHE_SECONDS else FAILURE_CACHE_SECONDS
 	return result
@@ -109,7 +109,7 @@ function Feed.page(self: any, player: Player, value: any): Result
 		if not (isShared and isCached(self, path)) and not takeTurn(self, userId) then
 			return { ok = false, code = "SERVER_ERROR" }
 		end
-		local result = if isShared then loadShared(self, path, userId) else fetch(deps, path, userId)
+		local result = if isShared then loadShared(self, path) else fetch(deps, path, userId)
 		local session = deps.get(userId)
 		if not result.ok or not session then
 			return { ok = false, code = result.code or "SERVER_ERROR" }
@@ -128,7 +128,7 @@ end
 
 function Feed.topic(self: any, player: Player): Result
 	return Requests.runExclusive(self.loadingTopic, player.UserId, function()
-		return loadShared(self, "/api/topics/today", player.UserId)
+		return loadShared(self, "/api/topics/today")
 	end)
 end
 
