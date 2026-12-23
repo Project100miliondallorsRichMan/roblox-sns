@@ -23,6 +23,10 @@ end
 function OutfitView.place(viewport: ViewportFrame, model: Model): ()
 	local root = model.PrimaryPart :: BasePart
 	root.Anchored = true
+	local animate = model:FindFirstChild("Animate")
+	if animate then
+		animate:Destroy()
+	end
 	model:PivotTo(CFrame.identity)
 	model.Parent = viewport:FindFirstChild("WorldModel")
 
