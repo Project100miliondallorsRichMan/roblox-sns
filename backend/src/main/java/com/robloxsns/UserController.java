@@ -21,6 +21,9 @@ class UserController {
 
 	@PostMapping("/api/users/sync")
 	SyncResponse sync(@RequestHeader("X-Roblox-User-Id") long userId, @RequestBody SyncRequest request) {
+		if (request.username() == null || request.username().isBlank()) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		}
 		String handle = users.upsert(userId, request.username());
 		return new SyncResponse(handle, users.findHiddenUserIds(userId));
 	}
