@@ -16,7 +16,7 @@ local function invoke(remote: RemoteFunction, ...: any): any
 	return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 end
 
-function Onboarding.start(app: ScreenGui, remotes: Folder): ()
+function Onboarding.start(app: ScreenGui, remotes: Folder, loaded: () -> ()): ()
 	local onboarding = app:FindFirstChild("Onboarding") :: Frame
 	local loading = onboarding:FindFirstChild("Loading") :: TextLabel
 	local failed = onboarding:FindFirstChild("Failed") :: Frame
@@ -53,6 +53,7 @@ function Onboarding.start(app: ScreenGui, remotes: Folder): ()
 			showOnly(loading)
 			local me: MeResponse = invoke(getMe)
 			if me.ok then
+				loaded()
 				return Handle.needsSetup(me.handle, me.canShareContent)
 			end
 			waitForRetry()

@@ -32,6 +32,7 @@ function Feed.start(
 	openMenu: ((target: any) -> ())?
 ): {
 	add: (post: any) -> (),
+	retry: () -> (),
 	showTopic: (topicId: number) -> (),
 	setHidden: (userId: number, hidden: boolean) -> (),
 }?
@@ -249,6 +250,11 @@ function Feed.start(
 	return {
 		add = function(post: any)
 			state:add(post)
+		end,
+		retry = function()
+			if state.errorCode then
+				state:loadMore()
+			end
 		end,
 		showTopic = function(topicId: number)
 			show("ALL", topicId)

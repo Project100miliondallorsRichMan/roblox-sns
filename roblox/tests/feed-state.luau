@@ -1,4 +1,60 @@
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+
 local FeedState = require("../src/client/FeedState")
+
+local function loadClient(name)
+	return luau.load(fs.readFile(`roblox/src/client/{name}.luau`), {
+		debugName = name,
+		environment = {
+			Color3 = roblox.Color3,
+			UDim2 = roblox.UDim2,
+			Vector2 = roblox.Vector2,
+			game = { GetService = function() end },
+			script = { Parent = setmetatable({}, {
+				__index = function(_, module)
+					return module
+				end,
+			}) },
+			task = {
+				spawn = function(action, ...)
+					coroutine.wrap(action)(...)
+				end,
+			},
+			require = function(module)
+				return if module == "FeedState" then FeedState else { new = function() end }
+			end,
+		},
+	})()
+end
+
+local Feed = loadClient("Feed")
+local Topic = loadClient("Topic")
+
+local function createNode(properties)
+	local signal = { Connect = function() end }
+	properties.Activated = signal
+	function properties:FindFirstChild(name)
+		return self[name]
+	end
+	function properties:GetPropertyChangedSignal()
+		return signal
+	end
+	return properties
+end
+
+local function createRemotes(respond)
+	local remotes = {}
+	function remotes:WaitForChild(name)
+		return {
+			InvokeServer = function(_, value)
+				return respond(name, value)
+			end,
+		}
+	end
+	return remotes
+end
 
 local function page(ids, nextCursor)
 	local posts = {}
@@ -304,6 +360,94 @@ tests["차단을 해제하면 다음 조회부터 그 유저의 글이 들어온
 	expectPosts(state, { 3 })
 	state:select("ALL")
 	expectPosts(state, { 4, 3 })
+end
+
+local function startFeed(context)
+	local list = createNode({
+		AbsoluteWindowSize = roblox.Vector2.zero,
+		MoreButton = createNode({}),
+		Template = createNode({ Body = createNode({}) }),
+	})
+	local function createTab()
+		return createNode({ Indicator = {} })
+	end
+	local screen = createNode({ List = list, AllTab = createTab(), FollowingTab = createTab() })
+	local app = createNode({ Content = { Feed = screen } })
+	return Feed.start(app, createRemotes(function(name, value)
+		if name == "GetMe" then
+			return context.me
+		end
+		table.insert(context.requests, `{value.tab}:{value.cursor}`)
+		return context.respond(value)
+	end))
+end
+
+tests["접속이 회복되면 실패한 피드만 다시 읽는다"] = function()
+	local context = setup()
+	context.me = { ok = false, code = "SERVER_ERROR" }
+	local feed = startFeed(context)
+	expectRequests(context, "")
+	context.me = { ok = true, canLoadEndlessly = true }
+	feed.retry()
+	expectRequests(context, "ALL:nil")
+	feed.retry()
+	expectRequests(context, "ALL:nil")
+end
+
+tests["읽는 중인 피드는 접속이 회복돼도 다시 읽지 않는다"] = function()
+	local context = setup()
+	pause(context)
+	startFeed(context).retry()
+	expectRequests(context, "ALL:nil")
+end
+
+local function startTopic(respond)
+	local function createFrame()
+		return createNode({
+			Size = roblox.UDim2.fromOffset(0, 40),
+			TitleButton = createNode({}),
+			JoinButton = createNode({}),
+		})
+	end
+	local panel = createFrame()
+	local list = { Position = roblox.UDim2.new(), Size = roblox.UDim2.new() }
+	local content = {
+		Feed = createNode({ Topic = createFrame(), List = list }),
+		RightPanel = createNode({ Visible = true, Topic = panel }),
+	}
+	local retry = Topic.start(createNode({ Content = content }), createRemotes(respond), nil, function() end)
+	return retry, panel
+end
+
+tests["접속이 회복되면 실패한 주제만 다시 읽는다"] = function()
+	local calls = 0
+	local response = { ok = false }
+	local retry, panel = startTopic(function()
+		calls += 1
+		return response
+	end)
+	response = { ok = true, topic = { id = 7, title = "겨울 코디" } }
+	retry()
+	assert(calls == 2 and panel.TitleButton.Text == "겨울 코디")
+	retry()
+	assert(calls == 2)
+end
+
+tests["읽는 중이거나 오늘의 주제가 없으면 접속이 회복돼도 다시 읽지 않는다"] = function()
+	local calls = 0
+	local pauses = false
+	local function respond()
+		calls += 1
+		if pauses then
+			coroutine.yield()
+		end
+		return { ok = true }
+	end
+	startTopic(respond)()
+	assert(calls == 1)
+	pauses = true
+	startTopic(respond)()
+	assert(calls == 2)
 end
 
 for name, test in tests do

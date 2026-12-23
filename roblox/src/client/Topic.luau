@@ -20,13 +20,13 @@ function Topic.start(
 	remotes: Folder,
 	join: ((topic: Topic?) -> ())?,
 	showPosts: ((topicId: number) -> ())?
-): ()
+): (() -> ())?
 	local content = app:FindFirstChild("Content") :: any
 	local rightPanel = content.RightPanel
 	local banner = content.Feed:FindFirstChild("Topic")
 	local panel = rightPanel:FindFirstChild("Topic")
 	if not banner or not panel or not showPosts then
-		return
+		return nil
 	end
 	local list = content.Feed.List
 	local listPosition, listSize = list.Position, list.Size
@@ -79,6 +79,11 @@ function Topic.start(
 	end
 	rightPanel:GetPropertyChangedSignal("Visible"):Connect(render)
 	task.spawn(load)
+	return function()
+		if failed then
+			load()
+		end
+	end
 end
 
 return Topic

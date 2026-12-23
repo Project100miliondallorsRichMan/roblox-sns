@@ -55,7 +55,7 @@ function Posts.create(self: any, player: Player, value: any): Result
 	return Requests.runExclusive(self.creating, userId, function()
 		if isOutfit and (value.caption == nil or value.caption == "") then
 			if deps.now() < (self.allowedAt[userId] or 0) then
-				return { ok = false, code = "SERVER_ERROR" }
+				return { ok = false, code = "TEXT_COOLDOWN" }
 			end
 			local result = save(nil)
 			if result.ok and deps.get(userId) then
