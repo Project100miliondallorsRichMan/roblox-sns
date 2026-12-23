@@ -19,4 +19,11 @@ class TopicRepository {
 				(rs, row) -> new TopicResponse.Topic(rs.getLong("id"), rs.getString("title"))).stream().findFirst();
 	}
 
+	boolean hasStarted(long topicId) {
+		return jdbc.queryForObject("""
+				SELECT EXISTS (SELECT 1 FROM daily_topics
+				    WHERE id = ? AND topic_date <= (now() AT TIME ZONE 'UTC')::date)
+				""", Boolean.class, topicId);
+	}
+
 }

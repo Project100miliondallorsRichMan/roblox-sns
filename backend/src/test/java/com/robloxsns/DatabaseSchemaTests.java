@@ -106,6 +106,16 @@ class DatabaseSchemaTests {
 	}
 
 	@Test
+	void rejectsPostWithMissingTopic() {
+		insertUser(1, null);
+
+		assertThatThrownBy(() -> jdbc.update(
+				"INSERT INTO posts (author_id, post_type, outfit_data, topic_id) VALUES (1, 'OUTFIT', '{}', 0)"))
+			.isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("posts_topic_id_fkey");
+	}
+
+	@Test
 	void rejectsDuplicateFollowAndSelfFollow() {
 		insertUser(1, null);
 		insertUser(2, null);

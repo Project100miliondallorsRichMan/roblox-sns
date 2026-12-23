@@ -16,14 +16,19 @@ class PostService {
 
 	private final PostRepository posts;
 
-	PostService(UserRepository users, PostRepository posts) {
+	private final TopicRepository topics;
+
+	PostService(UserRepository users, PostRepository posts, TopicRepository topics) {
 		this.users = users;
 		this.posts = posts;
+		this.topics = topics;
 	}
 
 	@Transactional
 	Post create(long userId, PostRequest request) {
 		validate(request);
+		require(request.topicId() == null || topics.hasStarted(request.topicId()), HttpStatus.BAD_REQUEST,
+				"INVALID_REQUEST");
 		HandleState author = lockUser(userId);
 		require(author.handle() != null, HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		require(!author.suspended(), HttpStatus.FORBIDDEN, "ACCOUNT_SUSPENDED");
@@ -84,7 +89,7 @@ class PostService {
 						&& !request.outfit().toString().contains("\\u0000")
 				: "TEXT_CARD".equals(request.type()) && (request.outfit() == null || request.outfit().isNull())
 						&& request.bgPreset() != null && BG_PRESETS.contains(request.bgPreset());
-		require(contentMatchesType && request.topicId() == null, HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		require(contentMatchesType, HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		String caption = request.caption();
 		boolean validCaption = caption == null ? isOutfit
 				: !caption.isBlank() && caption.indexOf('\0') < 0 && caption.codePointCount(0, caption.length()) <= 150;
