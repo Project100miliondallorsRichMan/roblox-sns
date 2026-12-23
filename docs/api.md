@@ -2,7 +2,7 @@
 
 화면, 로블록스 서버, 백엔드가 주고받는 형식입니다. 바꿀 때는 이 형식을 쓰는 다른 기능 담당자 한 명이 확인합니다.
 
-현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제)입니다.
+현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
 
 ## 백엔드 API
 
@@ -177,6 +177,71 @@
 - 팔로우와 좋아요는 같은 요청을 다시 보내도 결과가 같습니다.
 - `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다. `likes`와 `items`는 각각 최대 1000개이고, 넘으면 `INVALID_REQUEST`입니다. 로블록스 서버는 1000개씩 나눠 보냅니다.
 
+### 유저 검색과 팔로우 목록 (2차 출시)
+
+| API | 쿼리 파라미터 | 응답 `200` |
+|---|---|---|
+| `GET /api/users` | `query`, `limit`(기본 20) | `{ "users": [{ "userId": 123, "handle": "minsu_01" }] }` |
+| `GET /api/users/{id}/followers` | `cursor`, `limit`(기본 20) | `{ "users": [{ "userId": 123, "handle": "minsu_01" }], "nextCursor": null }` |
+| `GET /api/users/{id}/following` | `cursor`, `limit`(기본 20) | `{ "users": [{ "userId": 123, "handle": "minsu_01" }], "nextCursor": null }` |
+
+- `query`는 핸들의 일부이고 형식은 `^[a-z0-9_.]{1,20}$`입니다. 형식이 다르면 `INVALID_REQUEST`입니다.
+- 검색 결과는 `query`와 비슷한 순서로 최대 `limit`개만 보내고, 다음 페이지는 없습니다.
+- 검색 경로는 `/api/users/{handle}`과 겹치지 않도록 `/search`를 쓰지 않습니다.
+- 팔로우 목록은 `userId`가 큰 순서이고, `cursor`는 이전 페이지의 마지막 `userId`입니다. `nextCursor`가 `null`이면 마지막 페이지입니다.
+- `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
+- 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
+
+## 관리자 API
+
+관리자 웹만 호출합니다. 로블록스 서버와 화면은 쓰지 않습니다. 관리자 웹은 백엔드가 `/admin-web/`에서 제공하는 정적 페이지입니다. 요청과 응답 본문은 JSON이고, 돌려줄 값이 없는 성공 응답은 `{}`, 오류 응답은 [백엔드 API와 같은 형식](#오류-응답)입니다.
+
+- 게임용 `X-Server-Secret`으로는 접근할 수 없고, 로그인 세션 쿠키로만 허용합니다. 쿠키는 `HttpOnly`, `Secure`, `SameSite=Strict`이고 8시간 동안 유효합니다.
+- `POST /admin/login`을 뺀 모든 요청은 세션이 없거나 만료되었으면 `UNAUTHORIZED`를 보냅니다.
+- 계정은 개인별로 발급합니다. 백엔드를 `--create-admin=<loginId>`로 실행해 만듭니다.
+
+| API | 요청 | 응답 `200` |
+|---|---|---|
+| `POST /admin/login` | `{ "loginId", "password" }` | `{}` |
+| `POST /admin/logout` | 없음 | `{}` |
+| `GET /admin/users/{handle}` | 없음 | `{ "userId", "username", "handle", "status" }` |
+| `PATCH /admin/users/{id}` | `{ "status": "SUSPENDED" }` | `{ "userId", "username", "handle", "status" }` |
+| `POST /admin/topics` | `{ "topicDate": "2026-12-24", "title" }` | `{ "id", "topicDate", "title" }` |
+| `PATCH /admin/posts/{id}` | `{ "hidden": false }` | `{}` |
+| `DELETE /admin/posts/{id}` | 없음 | `{}` |
+| `PATCH /admin/comments/{id}` | `{ "hidden": false }` | `{}` |
+| `DELETE /admin/comments/{id}` | 없음 | `{}` |
+| `GET /admin/reports` | 쿼리 `status=OPEN`, `cursor`, `limit`(기본 20) | 아래 신고 목록 |
+| `PATCH /admin/reports/{id}` | `{ "status": "ACCEPTED" }` | `{}` |
+
+- 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 5번 연속 틀리면 15분 동안 `LOGIN_LOCKED`를 보냅니다.
+- 유저의 `status`는 `ACTIVE` 또는 `SUSPENDED`입니다.
+- `topicDate`는 UTC 날짜입니다. 이미 주제가 있는 날짜이면 `TOPIC_EXISTS`를 보냅니다.
+- `{ "hidden": false }`는 숨김을 해제합니다.
+- 댓글을 삭제하면 게시물의 `comment_count`를 맞춥니다.
+- 대상이 없으면 `NOT_FOUND`를 보냅니다.
+
+### 신고 형식 (잠정)
+
+신고 관련 형식은 신고 담당자(#42)와 확정하기 전까지 바뀔 수 있습니다.
+
+```json
+{
+  "reports": [{
+    "id": 9, "reporterId": 123, "targetType": "POST", "targetId": 101, "reason": "...",
+    "status": "OPEN", "createdAt": 1766448000, "targetText": "오늘은 초록", "targetHidden": true
+  }],
+  "nextCursor": null
+}
+```
+
+- `targetType`: `POST`, `COMMENT`, `USER`
+- `status`: `OPEN`, `ACCEPTED`, `DISMISSED`. `PATCH`로는 `ACCEPTED`와 `DISMISSED`만 보냅니다.
+- `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
+- `createdAt`: 초 단위 Unix 시각입니다.
+- `targetText`는 신고 대상의 글이고, `targetHidden`은 신고 대상이 숨김 상태인지입니다. 숨김 글과 숨김 댓글의 신고도 보냅니다.
+- `nextCursor`가 `null`이면 마지막 페이지입니다.
+
 ## 화면과 로블록스 서버
 
 `ReplicatedStorage.Remotes` 폴더의 `RemoteFunction`을 사용합니다. 폴더와 Remote는 로블록스 서버가 시작할 때 만들고, 화면은 `WaitForChild`로 기다립니다.
@@ -196,6 +261,9 @@
 | `DeleteComment` | `commentId: number` | `{ ok = true }` |
 | `GetProfile` | `handle: string, cursor: number?` | `{ ok = true, profile }` |
 | `SetFollow` | `userId: number, following: boolean` | `{ ok = true }` |
+| `SearchUsers` (2차 출시) | `query: string` | `{ ok = true, users }` |
+| `GetFollowers` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
+| `GetFollowing` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
 
 실패하면 모든 함수가 아래처럼 응답합니다.
 
@@ -236,7 +304,10 @@
 | `CONTENT_SHARING_NOT_ALLOWED` | 공유 콘텐츠가 제한된 유저 | 없음, 로블록스 서버가 판단 | O |
 | `INVALID_REQUEST` | 그 밖의 잘못된 값 | 400 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
-| `UNAUTHORIZED` | 비밀키가 없거나 틀림 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `INVALID_CREDENTIALS` | 관리자 로그인 정보가 틀림 | 401 | X, 관리자 웹에만 전달 |
+| `LOGIN_LOCKED` | 관리자 로그인을 5번 연속 틀려 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
+| `TOPIC_EXISTS` | 이미 주제가 있는 날짜 | 409 | X, 관리자 웹에만 전달 |
 | `SERVER_ERROR` | 백엔드 장애, 응답 없음, 필터링 호출 실패, 등록 전 요청, 너무 빠른 요청 | 500 | O |
 
 표에 없는 상태 코드나 `code`를 받으면 로블록스 서버는 `SERVER_ERROR`로 처리합니다.
