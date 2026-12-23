@@ -26,7 +26,8 @@ local function setup()
 				return { ok = not context.deleteFails }
 			end
 			assert(name == "GetFeed", name)
-			table.insert(context.requests, `{value.tab}:{value.cursor}`)
+			local topic = if value.topicId then `#{value.topicId}` else ""
+			table.insert(context.requests, `{value.tab}{topic}:{value.cursor}`)
 			return context.respond(value)
 		end,
 		changed = function()
@@ -182,6 +183,42 @@ tests["첫 페이지를 읽는 중에 쓴 글이 응답에도 있으면 한 번�
 	context.state:add({ id = 4 })
 	assert(coroutine.resume(loading))
 	expectPosts(context.state, { 4, 3 })
+end
+
+tests["주제를 고르면 그 주제의 글만 이어 읽고 전체 탭으로 돌아온다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL", 7)
+	state:loadMore()
+	expectPosts(state, { 4, 3, 2, 1 })
+	state:select("ALL")
+	assert(state.topicId == nil)
+	expectRequests(context, "ALL#7:nil ALL#7:3 ALL:nil")
+end
+
+tests["읽는 중에 주제로 바꾸면 이전 응답을 버린다"] = function()
+	local context = setup()
+	local state = context.state
+	pause(context)
+	local loading = start(function()
+		state:select("ALL")
+	end)
+	state:select("ALL", 7)
+	assert(coroutine.resume(loading))
+	expectPosts(state, {})
+	assert(coroutine.resume(loading))
+	expectPosts(state, { 4, 3 })
+	expectRequests(context, "ALL:nil ALL#7:nil")
+end
+
+tests["주제를 보는 중에 쓴 글은 그 주제에 참여한 글만 맨 위에 나온다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL", 7)
+	state:add({ id = 5 })
+	state:add({ id = 6, topicId = 8 })
+	state:add({ id = 7, topicId = 7 })
+	expectPosts(state, { 7, 4, 3 })
 end
 
 tests["실패하면 읽은 글을 남기고 같은 위치부터 다시 읽는다"] = function()

@@ -10,6 +10,7 @@ local Feed = require(script.Parent.Feed)
 local Layout = require(script.Parent.Layout)
 local Onboarding = require(script.Parent.Onboarding)
 local Profile = require(script.Parent.Profile)
+local Topic = require(script.Parent.Topic)
 
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
 
@@ -27,5 +28,11 @@ updateLayout()
 
 local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 local feed = Feed.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
-Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
+local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
+Topic.start(
+	app,
+	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
+	compose and compose.open,
+	feed and feed.showTopic
+)
 Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
