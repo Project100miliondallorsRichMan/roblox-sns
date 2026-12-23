@@ -1,5 +1,7 @@
 --!strict
 
+local Screens = require("./Screens")
+
 local DESKTOP_MIN_WIDTH = 900
 local SIDEBAR_WIDTH = 220
 local RIGHT_PANEL_WIDTH = 280
@@ -35,6 +37,14 @@ function Layout.apply(app: ScreenGui, viewportWidth: number): ()
 	tabBar.Visible = not isDesktop
 	feed.Position = UDim2.new(0.5, feedOffset, 0, 0)
 	feed.Size = UDim2.new(0, Layout.feedWidth(viewportWidth), 1, -reservedHeight)
+
+	for _, name in Screens.NAMES do
+		local screen = app:FindFirstChild(name) :: GuiObject?
+		if screen then
+			screen.Position = feed.Position
+			screen.Size = UDim2.new(0, Layout.feedWidth(viewportWidth), 1, 0)
+		end
+	end
 end
 
 return Layout
