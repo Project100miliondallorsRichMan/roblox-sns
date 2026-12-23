@@ -1,3 +1,4 @@
+local Likes = require("../src/server/Likes")
 local Profiles = require("../src/server/Profiles")
 local TextSubmission = require("../src/server/TextSubmission")
 
@@ -11,6 +12,11 @@ local function setup()
 		filterCalls = 0,
 		requests = {},
 		session = { hiddenUserIds = {} },
+		markLiked = function(userId, posts)
+			for _, post in posts do
+				post.liked = userId == PLAYER.UserId and post.id == 101
+			end
+		end,
 		respond = function(request)
 			if request.method == "PATCH" then
 				return { ok = true, data = { bio = request.body.bio } }
@@ -45,6 +51,9 @@ local function setup()
 			local request = { method = method, path = path, userId = userId, body = body, canWait = canWait }
 			table.insert(state.requests, request)
 			return state.respond(request)
+		end,
+		markLiked = function(userId, posts)
+			state.markLiked(userId, posts)
 		end,
 	})
 	return state
@@ -84,15 +93,45 @@ tests["형식이 틀린 handle과 cursor는 백엔드를 부르지 않는다"] =
 	assert(#state.requests == 0)
 end
 
-tests["프로필은 기다릴 수 있는 요청으로 조회하고 게시물에 liked를 넣는다"] = function()
+tests["프로필은 기다릴 수 있는 요청으로 조회하고 보는 유저의 liked를 넣는다"] = function()
 	local state = setup()
 	local result = state.profiles:get(PLAYER, "minsu_01")
-	assert(result.ok and result.data.posts[1].liked == false and result.data.posts[2].liked == false)
+	assert(result.ok and result.data.posts[1].liked == true and result.data.posts[2].liked == false)
 	assert(state.profiles:get(PLAYER, string.rep("a", 20), 2 ^ 53).ok)
 	local first, second = state.requests[1], state.requests[2]
 	assert(first.method == "GET" and first.path == "/api/users/minsu_01")
 	assert(first.userId == PLAYER.UserId and first.body == nil and first.canWait == true)
 	assert(second.path == `/api/users/{string.rep("a", 20)}?cursor=9007199254740992`)
+end
+
+tests["좋아요 조회에 실패해도 프로필은 성공하고 liked는 false다"] = function()
+	for _, respond in {
+		function()
+			return { ok = false, code = "SERVER_ERROR" }
+		end,
+		function()
+			error("연결 실패")
+		end,
+	} do
+		local state = setup()
+		local calls = 0
+		local likes = Likes.new({
+			get = function()
+				return state.session
+			end,
+			request = function()
+				calls += 1
+				return respond()
+			end,
+			wait = function() end,
+		})
+		state.markLiked = function(userId, posts)
+			likes:mark(userId, posts)
+		end
+		local result = state.profiles:get(PLAYER, "minsu_01")
+		assert(result.ok and calls == 1 and #result.data.posts == 2)
+		assert(result.data.posts[1].liked == false and result.data.posts[2].liked == false)
+	end
 end
 
 tests["숨긴 유저의 프로필은 NOT_FOUND다"] = function()

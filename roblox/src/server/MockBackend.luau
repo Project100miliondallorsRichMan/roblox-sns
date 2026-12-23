@@ -72,6 +72,9 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if route == "GET /api/topics/today" then
 		return { ok = true, data = { topic = { id = 7, title = "초록색 코디" } } }
 	end
+	if route == "POST /api/likes/status" then
+		return { ok = true, data = { liked = {} } }
+	end
 	if
 		route == "POST /api/likes/batch"
 		or route == "POST /api/reports"

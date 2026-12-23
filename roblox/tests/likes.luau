@@ -3,10 +3,14 @@ local Likes = require("../src/server/Likes")
 local function setup()
 	local state = {
 		requests = {},
+		statusRequests = {},
 		waits = 0,
 		unregistered = {},
 		respond = function()
 			return { ok = true, data = {} }
+		end,
+		respondStatus = function()
+			return { ok = true, data = { liked = {} } }
 		end,
 		onWait = function() end,
 	}
@@ -14,7 +18,12 @@ local function setup()
 		get = function(userId)
 			return if state.unregistered[userId] then nil else { hiddenUserIds = {} }
 		end,
-		request = function(method, path, userId, body)
+		request = function(method, path, userId, body, canWait)
+			if path == "/api/likes/status" then
+				assert(method == "POST" and userId == 0 and canWait == true)
+				table.insert(state.statusRequests, body.items)
+				return state.respondStatus()
+			end
 			assert(method == "POST" and path == "/api/likes/batch" and userId == 0)
 			table.insert(state.requests, body.likes)
 			return state.respond()
@@ -64,6 +73,32 @@ local function startPausedFlush(state, respond)
 	end)
 	assert(coroutine.resume(thread))
 	return thread
+end
+
+local function mark(state, userId, postIds)
+	local posts = {}
+	for _, postId in postIds do
+		table.insert(posts, { id = postId })
+	end
+	state.likes:mark(userId, posts)
+	return posts
+end
+
+local function expectMarked(posts, expected)
+	assert(#posts == #expected)
+	for index, post in posts do
+		assert(post.liked == expected[index], `{post.id}: {post.liked}`)
+	end
+end
+
+local function respondLiked(postIds)
+	return function()
+		local liked = {}
+		for _, postId in postIds do
+			table.insert(liked, { userId = 7, postId = postId })
+		end
+		return { ok = true, data = { liked = liked } }
+	end
 end
 
 local tests = {}
@@ -179,6 +214,118 @@ tests["잘못된 값과 등록 안 된 유저는 접수하지 않는다"] = func
 		assert(not result.ok and result.code == "SERVER_ERROR")
 	end
 	assert(state.likes:flush() and #state.requests == 0)
+end
+
+tests["한 번 조회해 좋아요한 글만 true로 채운다"] = function()
+	local state = setup()
+	state.respondStatus = respondLiked({ 102 })
+	expectMarked(mark(state, 7, { 101, 102, 103 }), { false, true, false })
+	assert(#state.statusRequests == 1)
+	local items = state.statusRequests[1]
+	assert(#items == 3)
+	for index, item in items do
+		assert(item.userId == 7 and item.postId == 100 + index)
+	end
+end
+
+tests["보내지 않은 좋아요와 취소가 조회 결과보다 우선한다"] = function()
+	local state = setup()
+	set(state, 7, 101, true)
+	set(state, 7, 102, false)
+	set(state, 8, 103, true)
+	state.respondStatus = respondLiked({ 102 })
+	expectMarked(mark(state, 7, { 101, 102, 103 }), { true, false, false })
+end
+
+tests["조회 중에 전송이 끝나도 방금 누른 값을 유지한다"] = function()
+	local state = setup()
+	set(state, 7, 101, true)
+	set(state, 7, 102, false)
+	state.respondStatus = function()
+		assert(state.likes:flush() and next(state.likes.pending) == nil)
+		return respondLiked({ 102 })()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { true, false })
+end
+
+tests["조회 중에 바꾼 값은 조회 전 값과 결과보다 우선한다"] = function()
+	local state = setup()
+	set(state, 7, 101, true)
+	state.respondStatus = function()
+		set(state, 7, 101, false)
+		set(state, 7, 102, true)
+		return respondLiked({ 101 })()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { false, true })
+end
+
+tests["조회 중에 취소하고 전송까지 끝나도 취소를 유지한다"] = function()
+	local state = setup()
+	set(state, 7, 101, true)
+	state.respondStatus = function()
+		set(state, 7, 101, false)
+		assert(state.likes:flush())
+		return respondLiked({ 101 })()
+	end
+	expectMarked(mark(state, 7, { 101 }), { false })
+	assert(next(state.likes.marking) == nil)
+end
+
+tests["조회 중에 누른 좋아요가 전송까지 끝나도 유지된다"] = function()
+	local state = setup()
+	state.respondStatus = function()
+		set(state, 7, 101, true)
+		set(state, 8, 102, true)
+		assert(state.likes:flush())
+		return respondLiked({})()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { true, false })
+	assert(next(state.likes.marking) == nil)
+end
+
+tests["같은 유저의 조회가 겹쳐도 모두 방금 누른 값을 쓴다"] = function()
+	local state = setup()
+	local inner
+	state.respondStatus = function()
+		state.respondStatus = function()
+			set(state, 7, 101, true)
+			assert(state.likes:flush())
+			return respondLiked({})()
+		end
+		inner = mark(state, 7, { 101 })
+		set(state, 7, 102, true)
+		assert(state.likes:flush())
+		return respondLiked({})()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { true, true })
+	expectMarked(inner, { true })
+	assert(next(state.likes.marking) == nil)
+end
+
+tests["조회에 실패하면 보내지 않은 값만 쓰고 나머지는 false다"] = function()
+	for _, respond in {
+		fail,
+		function()
+			error("연결 실패")
+		end,
+		function()
+			return { ok = true, data = {} }
+		end,
+	} do
+		local state = setup()
+		set(state, 7, 101, true)
+		state.respondStatus = respond
+		expectMarked(mark(state, 7, { 101, 102 }), { true, false })
+		assert(next(state.likes.marking) == nil)
+	end
+end
+
+tests["글이 없으면 조회하지 않는다"] = function()
+	local state = setup()
+	mark(state, 7, {})
+	assert(#state.statusRequests == 0)
+	mark(state, 7, { 101 })
+	assert(#state.statusRequests == 1)
 end
 
 for name, test in tests do

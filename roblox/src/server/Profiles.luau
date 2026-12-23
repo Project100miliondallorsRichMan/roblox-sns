@@ -9,6 +9,7 @@ type Deps = {
 	get: (number) -> Session?,
 	submitText: (Player, any, number, (string) -> Result, boolean?) -> Result,
 	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
+	markLiked: (number, { any }) -> (),
 }
 
 local Profiles = {}
@@ -39,9 +40,7 @@ function Profiles.get(self: any, player: Player, handle: any, cursor: any): Resu
 		if table.find(session.hiddenUserIds, result.data.userId) then
 			return { ok = false, code = "NOT_FOUND" }
 		end
-		for _, post in result.data.posts do
-			post.liked = false
-		end
+		self.deps.markLiked(player.UserId, result.data.posts)
 		return result
 	end)
 end
