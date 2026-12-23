@@ -1,6 +1,7 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -9,13 +10,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +34,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.function.ThrowingConsumer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -53,6 +63,9 @@ class AdminReportTests {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private TransactionTemplate transaction;
 
 	@Value("${SERVER_SECRET}")
 	private String serverSecret;
@@ -236,28 +249,130 @@ class AdminReportTests {
 		assertThat(statusOf(id)).isEqualTo("OPEN");
 	}
 
-	@Test
-	void keepsDismissedPostVisibleAfterOneMoreReport() throws Exception {
-		for (int i = 0; i < 5; i++) {
-			reportPost(REPORTER + i);
-		}
-		assertThat(isPostHidden()).isTrue();
-		long id = jdbc.queryForObject("SELECT max(id) FROM reports", Long.class);
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT" })
+	void dismissUnhidesTargetAndKeepsItVisibleAfterOneMoreReport(String targetType) throws Exception {
+		long targetId = createTarget(targetType);
+		reportByUsers(5, targetType, targetId);
+		assertThat(isHidden(targetType, targetId)).isTrue();
+		assertThat(commentCount()).isEqualTo(targetType.equals("POST") ? 2 : 1);
 
-		expect(asAdmin(patch("/admin/posts/" + postId).content("{\"hidden\": false}")), 200, "{}");
-		expect(asAdmin(patch("/admin/reports/" + id).content(DISMISS)), 200, "{}");
-		reportPost(REPORTER + 5);
+		expect(asAdmin(patch("/admin/reports/" + latestReportId()).content(DISMISS)), 200, "{}");
+		assertThat(isHidden(targetType, targetId)).isFalse();
+		assertThat(commentCount()).isEqualTo(2);
+		report(REPORTER + 5, targetType, targetId);
 
-		assertThat(isPostHidden()).isFalse();
-		assertThat(jdbc.queryForList("SELECT status FROM reports ORDER BY id", String.class))
-			.containsExactly("DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "OPEN");
+		assertThat(isHidden(targetType, targetId)).isFalse();
+		assertThat(statuses()).containsExactly("DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "OPEN");
 	}
 
-	private void reportPost(long reporterId) throws Exception {
-		expect(post("/api/reports").header("X-Server-Secret", serverSecret)
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT" })
+	void dismissingResolvedReportAgainKeepsTargetHidden(String targetType) throws Exception {
+		long targetId = createTarget(targetType);
+		reportByUsers(5, targetType, targetId);
+		long id = latestReportId();
+		expect(asAdmin(patch("/admin/reports/" + id).content(DISMISS)), 200, "{}");
+		assertThat(isHidden(targetType, targetId)).isFalse();
+		jdbc.update("UPDATE " + table(targetType) + " SET is_hidden = true WHERE id = ?", targetId);
+
+		expect(asAdmin(patch("/admin/reports/" + id).content(DISMISS)), 200, "{}");
+
+		assertThat(isHidden(targetType, targetId)).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT" })
+	void acceptKeepsTargetHidden(String targetType) throws Exception {
+		long targetId = createTarget(targetType);
+		reportByUsers(5, targetType, targetId);
+
+		expect(asAdmin(patch("/admin/reports/" + latestReportId()).content(ACCEPT)), 200, "{}");
+
+		assertThat(isHidden(targetType, targetId)).isTrue();
+		assertThat(statuses()).containsOnly("ACCEPTED");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT", "USER" })
+	void dismissesReportOfDeletedTarget(String targetType) throws Exception {
+		long id = insertReport(REPORTER, targetType, DELETED_ID);
+
+		expect(asAdmin(patch("/admin/reports/" + id).content(DISMISS)), 200, "{}");
+
+		assertThat(statusOf(id)).isEqualTo("DISMISSED");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT" })
+	void dismissWaitsForReportInProgressAndResolvesIt(String targetType) throws Exception {
+		long targetId = createTarget(targetType);
+		reportByUsers(4, targetType, targetId);
+		long id = latestReportId();
+
+		runWhileFirstIsUncommitted(reportRequest(REPORTER + 4, targetType, targetId),
+				asAdmin(patch("/admin/reports/" + id).content(DISMISS)));
+
+		assertThat(isHidden(targetType, targetId)).isFalse();
+		assertThat(commentCount()).isEqualTo(2);
+		assertThat(statuses()).hasSize(5).containsOnly("DISMISSED");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "POST", "COMMENT" })
+	void reportWaitsForDismissInProgressAndStaysOpen(String targetType) throws Exception {
+		long targetId = createTarget(targetType);
+		reportByUsers(4, targetType, targetId);
+		long id = latestReportId();
+
+		runWhileFirstIsUncommitted(asAdmin(patch("/admin/reports/" + id).content(DISMISS)),
+				reportRequest(REPORTER + 4, targetType, targetId));
+
+		assertThat(isHidden(targetType, targetId)).isFalse();
+		assertThat(commentCount()).isEqualTo(2);
+		assertThat(statuses()).containsExactly("DISMISSED", "DISMISSED", "DISMISSED", "DISMISSED", "OPEN");
+	}
+
+	private void runWhileFirstIsUncommitted(MockHttpServletRequestBuilder first, MockHttpServletRequestBuilder second)
+			throws Exception {
+		ThrowingConsumer<MockHttpServletRequestBuilder> send = request -> expect(request, 200, "{}");
+		try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+			Future<?> running = transaction.execute(tx -> {
+				send.accept(first);
+				Future<?> submitted = executor.submit(() -> send.accept(second));
+				await().atMost(Duration.ofSeconds(10)).until(() -> submitted.isDone() || countWaitingLocks() > 0);
+				return submitted;
+			});
+			running.get(10, TimeUnit.SECONDS);
+		}
+	}
+
+	private long countWaitingLocks() {
+		return jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Long.class);
+	}
+
+	private long createTarget(String targetType) {
+		long commentId = insertComment("댓글", false);
+		insertComment("다른 댓글", false);
+		jdbc.update("UPDATE posts SET comment_count = 2 WHERE id = ?", postId);
+		return targetType.equals("POST") ? postId : commentId;
+	}
+
+	private void reportByUsers(int reporterCount, String targetType, long targetId) throws Exception {
+		for (int i = 0; i < reporterCount; i++) {
+			report(REPORTER + i, targetType, targetId);
+		}
+	}
+
+	private void report(long reporterId, String targetType, long targetId) throws Exception {
+		expect(reportRequest(reporterId, targetType, targetId), 200, "{}");
+	}
+
+	private MockHttpServletRequestBuilder reportRequest(long reporterId, String targetType, long targetId) {
+		return post("/api/reports").header("X-Server-Secret", serverSecret)
 			.header("X-Roblox-User-Id", reporterId)
-			.content("{\"targetType\": \"POST\", \"targetId\": %d, \"reason\": \"SPAM\"}".formatted(postId)), 200,
-				"{}");
+			.content("{\"targetType\": \"%s\", \"targetId\": %d, \"reason\": \"SPAM\"}".formatted(targetType,
+					targetId));
 	}
 
 	private MockHttpServletRequestBuilder asAdmin(MockHttpServletRequestBuilder request) {
@@ -318,8 +433,25 @@ class AdminReportTests {
 		return jdbc.queryForObject("SELECT status FROM reports WHERE id = ?", String.class, reportId);
 	}
 
-	private boolean isPostHidden() {
-		return jdbc.queryForObject("SELECT is_hidden FROM posts WHERE id = ?", Boolean.class, postId);
+	private List<String> statuses() {
+		return jdbc.queryForList("SELECT status FROM reports ORDER BY id", String.class);
+	}
+
+	private long latestReportId() {
+		return jdbc.queryForObject("SELECT max(id) FROM reports", Long.class);
+	}
+
+	private String table(String targetType) {
+		return targetType.equals("POST") ? "posts" : "comments";
+	}
+
+	private boolean isHidden(String targetType, long targetId) {
+		return jdbc.queryForObject("SELECT is_hidden FROM " + table(targetType) + " WHERE id = ?", Boolean.class,
+				targetId);
+	}
+
+	private int commentCount() {
+		return jdbc.queryForObject("SELECT comment_count FROM posts WHERE id = ?", Integer.class, postId);
 	}
 
 }

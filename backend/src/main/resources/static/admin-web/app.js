@@ -25,8 +25,7 @@ async function request(method, path, body) {
       body: body && JSON.stringify(body),
     });
     const data = await response.json();
-    const changesTarget = method === "DELETE" || body?.hidden === false;
-    const alreadyDeleted = changesTarget && data.code === "NOT_FOUND";
+    const alreadyDeleted = method === "DELETE" && data.code === "NOT_FOUND";
     if (response.ok || alreadyDeleted) return data;
     if (response.status === 401) showLogin();
     const invalidTopic = path === "/admin/topics" && data.code === "INVALID_REQUEST";
@@ -125,16 +124,12 @@ function createReportItem(report) {
 
 async function closeReport(report, status) {
   const { path } = TARGETS[report.targetType];
-  if (path && !(await changeTarget(`${path}/${report.targetId}`, status))) return;
+  if (path && status === "ACCEPTED" && !(await request("DELETE", `${path}/${report.targetId}`))) return;
   if (!(await request("PATCH", `/admin/reports/${report.id}`, { status }))) return;
   const sameTarget = `[data-target="${report.targetType}/${report.targetId}"]`;
   element("report-list").querySelectorAll(sameTarget).forEach((item) => item.remove());
   showReportEnd();
   showMessage("신고를 처리했습니다.");
-}
-
-function changeTarget(path, status) {
-  return status === "ACCEPTED" ? request("DELETE", path) : request("PATCH", path, { hidden: false });
 }
 
 element("login").addEventListener("submit", async (event) => {
