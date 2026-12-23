@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
+local Comments = require(script.Parent.Comments)
 local Compose = require(script.Parent.Compose)
 local Feed = require(script.Parent.Feed)
 local Layout = require(script.Parent.Layout)
@@ -28,7 +29,13 @@ camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 
 local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
-local feed = Feed.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
+local comments = Comments.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
+local feed = Feed.start(
+	app,
+	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
+	profile and profile.open,
+	comments and comments.open
+)
 local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
 Topic.start(
 	app,

@@ -1,7 +1,7 @@
 --!strict
 
 local Screens = {
-	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList" },
+	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" },
 }
 
 function Screens.show(app: Instance, name: string): ()

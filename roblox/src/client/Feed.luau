@@ -27,7 +27,8 @@ end
 function Feed.start(
 	app: ScreenGui,
 	remotes: Folder,
-	openProfile: ((handle: string) -> ())?
+	openProfile: ((handle: string) -> ())?,
+	openComments: ((post: any, changed: () -> ()) -> ())?
 ): { add: (post: any) -> (), showTopic: (topicId: number) -> () }?
 	local screen = (app:FindFirstChild("Content") :: any).Feed
 	local list = screen:FindFirstChild("List")
@@ -44,6 +45,7 @@ function Feed.start(
 	local state: any
 	local likes: any
 	local outfits: any
+	local render: () -> ()
 
 	local function invoke(name: string, ...: any): any
 		local remote = remotes:WaitForChild(name, REMOTE_TIMEOUT_SECONDS) :: RemoteFunction?
@@ -99,6 +101,12 @@ function Feed.start(
 			card.Reactions.LikeButton.Activated:Connect(function()
 				likes:toggle(post)
 			end)
+			local commentButton = card.Reactions:FindFirstChild("CommentButton")
+			if commentButton and openComments then
+				commentButton.Activated:Connect(function()
+					openComments(post, render)
+				end)
+			end
 		end
 		card.Visible = true
 		card.Parent = list
@@ -136,6 +144,11 @@ function Feed.start(
 		card.Reactions.LikeButton.Text = `{if post.liked then "♥" else "♡"} {math.max(0, post.likeCount)}`
 		card.Reactions.NoticeLabel.Text = if errorCode then Errors.messageFor(errorCode) else ""
 		card.Reactions.NoticeLabel.Visible = errorCode ~= nil
+		local commentButton = card.Reactions:FindFirstChild("CommentButton")
+		if commentButton then
+			commentButton.Visible = openComments ~= nil
+			commentButton.Text = `댓글 {math.max(0, post.commentCount)}`
+		end
 	end
 
 	local function renderCards(width: number, cardHeight: number): number
@@ -169,7 +182,7 @@ function Feed.start(
 		return last
 	end
 
-	local function render()
+	function render()
 		for name, tab in tabs do
 			tab.Indicator.Visible = name == state.tab and not state.topicId
 		end

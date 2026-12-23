@@ -15,7 +15,7 @@ local Layout = luau.load(fs.readFile("roblox/src/client/Layout.luau"), {
 	},
 })()
 
-local SCREEN_NAMES = { "Compose", "Profile", "ProfileEdit", "UserList" }
+local SCREEN_NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
 
 local function createFrame(name, parent)
 	local frame = roblox.Instance.new("Frame")
@@ -61,16 +61,16 @@ end
 
 local tests = {}
 
-tests["폭 1280과 1085에서 네 화면이 피드와 같은 자리에 있다"] = function()
+tests["폭 1280과 1085에서 모든 화면이 피드와 같은 자리에 있다"] = function()
 	assertScreens(1280, 330, 560)
 	assertScreens(1085, 232.5, 560)
 end
 
-tests["피드가 560보다 좁아져도 네 화면이 피드와 같다"] = function()
+tests["피드가 560보다 좁아져도 모든 화면이 피드와 같다"] = function()
 	assertScreens(900, 220, 400)
 end
 
-tests["폭 390에서 네 화면이 전체 폭이고 가운데에 있다"] = function()
+tests["폭 390에서 모든 화면이 전체 폭이고 가운데에 있다"] = function()
 	assertScreens(390, 0, 390)
 end
 
