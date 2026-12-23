@@ -1,9 +1,6 @@
 package com.robloxsns;
 
-import java.util.Map;
-
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,11 +12,11 @@ class UserController {
 
 	private final UserRepository users;
 
-	private final HandleService handles;
+	private final ProfileService profiles;
 
-	UserController(UserRepository users, HandleService handles) {
+	UserController(UserRepository users, ProfileService profiles) {
 		this.users = users;
-		this.handles = handles;
+		this.profiles = profiles;
 	}
 
 	@PostMapping("/api/users/sync")
@@ -30,13 +27,13 @@ class UserController {
 
 	@PatchMapping("/api/users/me/profile")
 	ProfileResponse updateProfile(@RequestHeader("X-Roblox-User-Id") long userId, @RequestBody ProfileRequest request) {
-		handles.changeHandle(userId, request.handle());
-		return new ProfileResponse(request.handle());
-	}
-
-	@ExceptionHandler
-	ResponseEntity<Map<String, String>> handleError(HandleException e) {
-		return ResponseEntity.status(e.status).body(Map.of("code", e.code));
+		if (request.bio() == null) {
+			return profiles.changeHandle(userId, request.handle());
+		}
+		if (request.handle() != null) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		}
+		return profiles.changeBio(userId, request.bio());
 	}
 
 }
