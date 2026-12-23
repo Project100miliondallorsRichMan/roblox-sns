@@ -94,15 +94,30 @@ tests["삭제에 성공하면 1초 동안 다른 버튼도 무시하고 1초 뒤
 	first.press()
 	first.press()
 	assert(first.deletes == 1)
-	second.press()
 	state.advance(0.9)
 	second.press()
 	assert(second.Text == "삭제" and second.deletes == 0)
-	state.advance(0.1)
+	state.advance(1)
 	second.press()
 	assert(second.Text == "정말 삭제할까요?")
 	second.press()
 	assert(second.deletes == 1)
+end
+
+tests["삭제 뒤 0.33초 간격으로 열 번 눌러도 다음 버튼은 그대로고 1초 쉬면 된다"] = function()
+	local state = setup()
+	local first = state.createButton()
+	local second = state.createButton()
+	first.press()
+	first.press()
+	for _ = 1, 10 do
+		state.advance(0.33)
+		second.press()
+		assert(second.Text == "삭제" and second.deletes == 0)
+	end
+	state.advance(1)
+	second.press()
+	assert(second.Text == "정말 삭제할까요?")
 end
 
 tests["실패하면 다른 버튼을 막지 않는다"] = function()

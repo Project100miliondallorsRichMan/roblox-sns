@@ -11,6 +11,7 @@ function DeleteButton.connect(button: any, delete: () -> boolean)
 	local confirmation: any = nil
 	button.Activated:Connect(function()
 		if os.clock() < blockedUntil then
+			blockedUntil = os.clock() + BLOCK_SECONDS
 			return
 		end
 		if not confirmation then
