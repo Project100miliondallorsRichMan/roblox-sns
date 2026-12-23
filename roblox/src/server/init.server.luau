@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 
 local Backend = require(script.Backend)
+local Comments = require(script.Comments)
 local Feed = require(script.Feed)
 local Handle = require(script.Handle)
 local Likes = require(script.Likes)
@@ -121,6 +122,15 @@ local likes = Likes.new({
 	wait = task.wait,
 })
 
+local comments = Comments.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+	now = os.clock,
+	wait = task.wait,
+})
+
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
 
@@ -192,6 +202,15 @@ setLike.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, 
 end)
 setLike.Parent = remotes
 
+local getComments = Instance.new("RemoteFunction")
+getComments.Name = "GetComments"
+getComments.OnServerInvoke = function(player: Player, postId: any, cursor: any)
+	local result = comments:list(player, postId, cursor)
+	local data = result.data or {}
+	return { ok = result.ok, comments = data.comments, nextCursor = data.nextCursor, code = result.code }
+end
+getComments.Parent = remotes
+
 local getProfile = Instance.new("RemoteFunction")
 getProfile.Name = "GetProfile"
 getProfile.OnServerInvoke = function(player: Player, targetHandle: any, cursor: any)
@@ -247,6 +266,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	profiles:remove(player.UserId)
 	userLists:remove(player.UserId)
 	feed:remove(player.UserId)
+	comments:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
