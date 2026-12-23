@@ -3,6 +3,7 @@
 local Errors = require(script.Parent.Errors)
 local ProfileEdit = require(script.Parent.ProfileEdit)
 local ProfileGrid = require(script.Parent.ProfileGrid)
+local UserList = require(script.Parent.UserList)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 local COLUMNS = ProfileGrid.COLUMNS
@@ -188,6 +189,7 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 	ProfileEdit.start(app, remotes, function()
 		open(nil)
 	end)
+	UserList.start(app, remotes, open)
 	return { open = open }
 end
 
