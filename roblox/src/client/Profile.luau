@@ -1,6 +1,8 @@
 --!strict
 
 local Errors = require(script.Parent.Errors)
+local OutfitLoader = require(script.Parent.OutfitLoader)
+local OutfitView = require(script.Parent.OutfitView)
 local ProfileEdit = require(script.Parent.ProfileEdit)
 local ProfileGrid = require(script.Parent.ProfileGrid)
 local Screens = require(script.Parent.Screens)
@@ -29,6 +31,9 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 	local grid = screen.Grid :: any
 	local compose = app:FindFirstChild("Compose")
 	local presets = compose and compose:FindFirstChild("Presets")
+	local outfitFrame = grid.Template:FindFirstChild("Outfit")
+	local viewport = outfitFrame and outfitFrame:FindFirstChild("Viewport")
+	local canShowOutfits = viewport ~= nil and viewport:FindFirstChild("WorldModel") ~= nil
 
 	local targetHandle: string? = nil
 	local myHandle: string? = nil
@@ -39,6 +44,7 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 	local savingFollow = false
 	local loadError: string? = nil
 	local cells: { [number]: any } = {}
+	local outfits: any
 	local load: () -> ()
 
 	local function createCell(post: any): any
@@ -51,12 +57,44 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 		return cell
 	end
 
+	local function updateOutfits(posts: { any }, first: number, last: number, cellSize: number)
+		local centerRow = (grid.CanvasPosition.Y + grid.AbsoluteWindowSize.Y / 2) / cellSize - 0.5
+		local indexes = {}
+		if screen.Visible then
+			for index = first, last do
+				table.insert(indexes, index)
+			end
+		end
+		table.sort(indexes, function(a, b)
+			local distanceA = math.abs((a - 1) // COLUMNS - centerRow)
+			local distanceB = math.abs((b - 1) // COLUMNS - centerRow)
+			return if distanceA == distanceB then a < b else distanceA < distanceB
+		end)
+		local nearestPosts = {}
+		for _, index in indexes do
+			table.insert(nearestPosts, posts[index])
+		end
+		task.spawn(outfits.update, outfits, nearestPosts)
+	end
+
+	local function renderOutfit(cell: any, post: any)
+		local model = outfits.models[post]
+		cell.Caption.Visible = not model
+		cell.Outfit.Visible = model ~= nil
+		if model and not model:IsDescendantOf(cell) then
+			OutfitView.place(cell.Outfit.Viewport, model)
+		end
+	end
+
 	local function renderGrid()
 		local posts = if profile then profile.posts else {}
 		local cellSize = math.max(1, math.floor(grid.AbsoluteWindowSize.X / COLUMNS))
 		grid.CanvasSize = UDim2.fromOffset(0, math.ceil(#posts / COLUMNS) * cellSize)
 		local first, last =
 			ProfileGrid.visibleRange(grid.CanvasPosition.Y, grid.AbsoluteWindowSize.Y, cellSize, #posts)
+		if canShowOutfits then
+			updateOutfits(posts, first, last, cellSize)
+		end
 		for index, cell in cells do
 			if index < first or index > last then
 				cell:Destroy()
@@ -69,6 +107,9 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 			cell.Size = UDim2.fromOffset(cellSize, cellSize)
 			cell.Position =
 				UDim2.fromOffset((index - 1) % COLUMNS * cellSize, (index - 1) // COLUMNS * cellSize)
+			if canShowOutfits then
+				renderOutfit(cell, posts[index])
+			end
 		end
 		local canLoad = canLoadEndlessly and screen.Visible and not loading and not loadError
 		if canLoad and profile and profile.nextCursor and last >= #posts then
@@ -167,6 +208,8 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 			screen.MoreButton.Visible = true
 		end
 	end
+
+	outfits = OutfitLoader.new({ create = OutfitView.create, changed = renderGrid })
 
 	screen.Visible = false
 	grid.Template.Visible = false
