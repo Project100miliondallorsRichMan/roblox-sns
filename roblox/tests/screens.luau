@@ -1,4 +1,32 @@
-local Screens = require("../src/client/Screens")
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+
+local now = 0
+local scheduled = {}
+
+local function advance(seconds)
+	now += seconds
+	local waiting = scheduled
+	scheduled = {}
+	for _, item in waiting do
+		if item.at <= now then
+			item.callback()
+		else
+			table.insert(scheduled, item)
+		end
+	end
+end
+
+local Screens = luau.load(fs.readFile("roblox/src/client/Screens.luau"), {
+	debugName = "Screens",
+	environment = {
+		task = {
+			delay = function(seconds, callback)
+				table.insert(scheduled, { at = now + seconds, callback = callback })
+			end,
+		},
+	},
+})()
 
 local function createApp(visibleByName)
 	local app = {}
@@ -90,7 +118,7 @@ tests["Onboarding과 Content는 그대로 둔다"] = function()
 	end
 end
 
-tests["화면이 열리면 피드와 탭 바만 꺼지고 직접 닫으면 켜진다"] = function()
+tests["화면이 열리면 피드와 탭 바만 꺼지고 직접 닫으면 0.5초 뒤에 켜진다"] = function()
 	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
 	local visibleByName = { Onboarding = false }
 	for _, name in names do
@@ -102,7 +130,11 @@ tests["화면이 열리면 피드와 탭 바만 꺼지고 직접 닫으면 켜�
 		app[name].Visible = true
 		assertInteractable(app, true, false, `{name} 열림`)
 		app[name].Visible = false
-		assertInteractable(app, true, true, `{name} 닫힘`)
+		assertInteractable(app, true, false, `{name} 닫힌 직후`)
+		advance(0.375)
+		assertInteractable(app, true, false, `{name} 닫히고 0.375초`)
+		advance(0.125)
+		assertInteractable(app, true, true, `{name} 닫히고 0.5초`)
 	end
 end
 
@@ -110,10 +142,25 @@ tests["다른 화면으로 바뀌어도 뒤가 꺼진 채다"] = function()
 	local app = createGuardedApp({ Compose = false, Profile = false, Comments = false })
 	for _, name in { "Comments", "Profile", "Compose" } do
 		Screens.show(app, name)
+		advance(1)
 		assertInteractable(app, true, false, `{name}으로 바뀜`)
 	end
 	app.Compose.Visible = false
+	advance(0.5)
 	assertInteractable(app, true, true, "모두 닫힘")
+end
+
+tests["기다리는 동안 다른 화면을 열었다 닫으면 마지막에 닫힌 때부터 0.5초를 센다"] = function()
+	local app = createGuardedApp({ Compose = true, Profile = false })
+	app.Compose.Visible = false
+	advance(0.25)
+	app.Profile.Visible = true
+	advance(0.125)
+	app.Profile.Visible = false
+	advance(0.125)
+	assertInteractable(app, true, false, "Compose가 닫히고 0.5초")
+	advance(0.375)
+	assertInteractable(app, true, true, "Profile이 닫히고 0.5초")
 end
 
 tests["Onboarding이 보이면 처음부터 Content 전체가 꺼지고 닫으면 켜진다"] = function()
@@ -129,6 +176,7 @@ tests["Onboarding과 화면은 서로의 상태를 바꾸지 않는다"] = funct
 	local app = createGuardedApp({ Onboarding = true, Compose = true })
 	assertInteractable(app, false, false, "둘 다 열림")
 	app.Compose.Visible = false
+	advance(0.5)
 	assertInteractable(app, false, true, "Onboarding이 남음")
 	app.Compose.Visible = true
 	app.Onboarding.Visible = false
