@@ -66,6 +66,7 @@ function showUser(found) {
   element("confirm").hidden = true;
   element("user-handle").textContent = user?.handle ?? "아이디 없음";
   element("user-name").textContent = user?.username;
+  element("user-id").textContent = user?.userId;
   element("user-status").textContent = user?.status === "SUSPENDED" ? "정지됨" : "정상";
   element("suspend").hidden = user?.status === "SUSPENDED";
   element("release").hidden = user?.status !== "SUSPENDED";
