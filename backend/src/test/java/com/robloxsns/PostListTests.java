@@ -248,6 +248,20 @@ class PostListTests {
 		}
 	}
 
+	@Test
+	void returnsLatestVisiblePostId() throws Exception {
+		String path = "/api/posts/latest-id?tab=ALL";
+		list(VIEWER, path).andExpect(status().isOk())
+			.andExpect(content().json("{\"latestId\": null}", JsonCompareMode.STRICT));
+
+		insertPost(AUTHOR, false);
+		long latest = insertPost(OTHER, false);
+		insertPost(AUTHOR, true);
+
+		list(VIEWER, path).andExpect(status().isOk())
+			.andExpect(content().json("{\"latestId\": %d}".formatted(latest), JsonCompareMode.STRICT));
+	}
+
 	private void expectPage(ResultActions result, List<Long> postIds, Long nextCursor) throws Exception {
 		result.andExpect(status().isOk()).andExpect(jsonPath("$.posts.length()").value(postIds.size()));
 		for (int i = 0; i < postIds.size(); i++) {
