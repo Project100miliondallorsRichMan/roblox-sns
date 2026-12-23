@@ -4,6 +4,8 @@
 
 현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API와 차단, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
 
+3단계의 신고, 알림, 새 글 배지, 데이터 삭제 웹훅도 포함합니다.
+
 ## 백엔드 API
 
 로블록스 서버만 호출합니다. 요청과 응답 본문은 JSON입니다.
@@ -186,7 +188,7 @@
 - 게시물, 댓글, 소개글, 핸들 변경은 60초 쿨타임을 공유합니다. 저장에 성공했을 때만 시작하고, 글 없는 코디 발행은 제외합니다.
 - 팔로우와 좋아요는 같은 요청을 다시 보내도 결과가 같습니다.
 - 차단과 해제도 같은 요청을 다시 보내도 결과가 같습니다. 차단하면 서로의 팔로우를 모두 지우고, 해제해도 팔로우는 되살리지 않습니다.
-- 차단과 해제의 응답은 갱신된 `hiddenUserIds`입니다. 로블록스 서버는 다시 조회하지 않고 이 값으로 바꿉니다. 해제해도 상대가 나를 차단했으면 그 유저가 남습니다.
+- 차단과 해제의 응답은 갱신된 `hiddenUserIds`입니다. 로블록스 서버가 저장한 목록에 반영하는 방법은 [차단, 신고, 알림, 새 글 배지](#차단-신고-알림-새-글-배지)를 따릅니다. 해제해도 상대가 나를 차단했으면 그 유저가 남습니다.
 - 자기 자신의 차단과 해제는 `INVALID_REQUEST`, 없는 유저의 차단은 `NOT_FOUND`입니다. 없는 유저의 해제는 성공입니다. 정지된 유저도 차단하고 해제할 수 있습니다.
 - `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다. `likes`와 `items`는 각각 최대 1000개이고, 넘으면 `INVALID_REQUEST`입니다. 로블록스 서버는 1000개씩 나눠 보냅니다.
 
@@ -205,6 +207,105 @@
 - `limit`은 최대 50이고, 넘으면 `INVALID_REQUEST`입니다.
 - 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
 - 없는 유저나 차단 관계인 유저의 팔로우 목록을 조회하면 `NOT_FOUND`를 보냅니다.
+
+### 신고와 알림
+
+| API | 요청 | 응답 `200` |
+|---|---|---|
+| `POST /api/reports` | `{ "targetType": "POST", "targetId": 101, "reason": "SPAM" }` | `{}` |
+| `GET /api/notifications` | 쿼리 `cursor`, `limit`(기본 20) | 아래 알림 목록 |
+| `POST /api/notifications/read` | `{ "lastId": 88 }` | `{}` |
+
+- 오류가 겹치면 `INVALID_REQUEST` → `USER_NOT_FOUND` → `NOT_FOUND` → `ALREADY_REPORTED` 순서로 먼저 해당하는 하나만 보냅니다.
+- 정지된 유저도 신고, 알림 조회와 읽음 처리는 할 수 있습니다.
+
+신고
+
+- `targetType`은 `POST`, `COMMENT`, `USER`이고, `targetId`는 각각 게시물 ID, 댓글 ID, 유저 ID입니다.
+- `reason`은 아래 값 중 하나입니다. 직접 입력한 글은 받지 않습니다.
+
+| `reason` | 뜻 |
+|---|---|
+| `SPAM` | 도배, 광고, 사기 |
+| `HARASSMENT` | 괴롭힘, 혐오 |
+| `SEXUAL` | 성적인 내용 |
+| `VIOLENCE` | 폭력, 위협, 자해 |
+| `PERSONAL_INFO` | 개인정보 노출 |
+| `OTHER` | 그 밖의 문제 |
+
+- 같은 대상을 다시 신고하면 새로 저장하지 않고 `ALREADY_REPORTED`를 보냅니다. 관리자가 이미 처리한 신고도 같습니다.
+- 대상이 없거나 숨김 상태이면 `NOT_FOUND`, 자기 자신이나 자기 글을 신고하면 `INVALID_REQUEST`입니다.
+- 서로 다른 유저 5명의 `OPEN` 신고가 쌓인 게시물과 댓글은 자동으로 숨깁니다. 유저 신고는 자동 제재하지 않습니다.
+- 게시물의 `comment_count`는 숨기지 않은 댓글 수입니다. 댓글을 숨기거나, 숨김을 해제하거나, 삭제하면 다시 셉니다.
+
+알림
+
+```json
+{
+  "notifications": [{
+    "id": 88, "type": "LIKE", "actorId": 123, "actorHandle": "minsu_01",
+    "postId": 101, "read": false, "createdAt": 1766448000
+  }],
+  "nextCursor": null
+}
+```
+
+- `type`: `LIKE`, `COMMENT`, `FOLLOW`. `FOLLOW`이면 `postId`는 `null`입니다.
+- 순서, `cursor`, `nextCursor`, `limit` 규칙은 [조회 API](#조회-api)와 같습니다.
+- 본인 행동과 차단 관계인 유저의 알림은 만들지 않습니다. 알림이 생긴 뒤에 차단 관계가 된 유저와 핸들이 없는 유저의 알림은 목록에서 뺍니다.
+- 같은 유저가 같은 글에 누른 좋아요와 같은 유저의 팔로우는 취소했다가 다시 해도 알림을 한 번만 만듭니다.
+- 게시물을 삭제하면 그 글의 알림도 지웁니다.
+- `POST /api/notifications/read`는 내 알림 중 `id`가 `lastId` 이하인 것을 모두 읽음으로 바꿉니다. 같은 요청을 다시 보내도 결과가 같습니다.
+
+## 데이터 삭제 웹훅
+
+`POST /webhooks/roblox/erasure`는 로블록스만 호출합니다. Creator Hub에서 `Right to Erasure Request` 웹훅과 비밀키를 등록합니다. `X-Server-Secret`과 관리자 세션은 쓰지 않고 서명으로만 확인합니다.
+
+요청
+
+```json
+{
+  "NotificationId": "string",
+  "EventType": "RightToErasureRequest",
+  "EventTime": "2023-12-30T16:24:24.2118874Z",
+  "EventPayload": { "UserId": 1, "GameIds": [1234, 2345] }
+}
+```
+
+`GameIds`는 유저가 접속한 게임의 시작 장소(Start Place) ID 목록입니다.
+
+응답 `200`
+
+```json
+{}
+```
+
+### 서명 검증
+
+`roblox-signature` 헤더의 형식은 `t=<timestamp>,v1=<signature>`이고, `t`는 초 단위 Unix 시각입니다.
+
+1. `t` 값, `.`, 요청 본문을 이어 붙입니다. 본문은 다시 만들지 않고 받은 그대로 씁니다.
+2. 웹훅 비밀키로 HMAC-SHA256을 계산하고 Base64로 바꿔 `v1`과 비교합니다.
+3. `t`가 현재 시각과 300초 넘게 차이 나면 거부합니다.
+
+헤더나 `v1`이 없거나, 서명이 틀리거나, 시간이 지난 요청에는 `UNAUTHORIZED`를 보내고 아무것도 지우지 않습니다.
+
+### 처리와 삭제 범위
+
+- `EventType`이 `RightToErasureRequest`일 때만 지웁니다. 테스트 알림(`SampleNotification`)에는 테스트한 사람의 실제 `UserId`가 들어 있으므로 지우지 않고 `200`을 보냅니다. 그 밖의 `EventType`도 같습니다.
+- 삭제를 모두 끝낸 뒤 `200`을 보냅니다. 로블록스는 5초 안에 `2XX` 응답을 요구합니다.
+- 이미 지웠거나 등록된 적이 없는 유저이면 `200`을 보냅니다.
+- `EventPayload.UserId`의 유저에 대해 아래를 한 번에 지웁니다. 도중에 실패하면 모두 되돌립니다.
+
+| 데이터 | 지우는 범위 |
+|---|---|
+| 유저 | 이름, 핸들, 소개글을 포함한 유저 정보 전체 |
+| 게시물 | 유저가 쓴 글과 그 글에 달린 댓글, 좋아요, 알림. 글과 그 댓글들의 신고도 지움 |
+| 댓글 | 유저가 다른 글에 쓴 댓글과 그 댓글의 신고. 글의 `comment_count`를 맞춤 |
+| 좋아요 | 유저가 다른 글에 누른 좋아요. 글의 `like_count`를 맞춤 |
+| 팔로우, 차단 | 유저가 한 것과 유저가 당한 것 |
+| 알림 | 유저가 받은 것과 유저의 행동으로 다른 유저에게 간 것 |
+| 신고 | 유저가 한 것과 유저를 대상으로 한 것 |
 
 ## 관리자 API
 
@@ -251,7 +352,7 @@
 ```
 
 - `targetType`: `POST`, `COMMENT`, `USER`
-- `reason`: 값 목록은 신고 담당자(#42)가 정합니다.
+- `reason`: 값은 [신고 API의 `reason`](#신고와-알림)과 같습니다.
 - `status`: `OPEN`, `ACCEPTED`, `DISMISSED`. `PATCH`로는 `ACCEPTED`와 `DISMISSED`만 보냅니다.
 - `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
 - `createdAt`: 초 단위 Unix 시각입니다.
@@ -283,6 +384,9 @@
 | `SearchUsers` (2차 출시) | `query: string` | `{ ok = true, users }` |
 | `GetFollowers` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
 | `GetFollowing` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
+| `Report` | `{ targetType, targetId, reason }` | `{ ok = true }` |
+| `GetNotifications` | `cursor: number?` | `{ ok = true, notifications, nextCursor }` |
+| `ReadNotifications` | `lastId: number` | `{ ok = true }` |
 
 실패하면 모든 함수가 아래처럼 응답합니다.
 
@@ -302,6 +406,24 @@
 - `SetLike`의 성공은 저장 완료가 아니라 접수입니다. 로블록스 서버가 5초 단위로 모아 보냅니다.
 - `BlockUser`는 `blocked`가 `true`이면 차단, `false`이면 해제입니다. `hiddenUserIds`와 차단 목록은 클라이언트에 보내지 않습니다. 공유 콘텐츠가 제한된 유저도 차단할 수 있어야 하므로 이름을 `Set`으로 시작하지 않습니다.
 - 텍스트는 길이(`INVALID_TEXT`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사합니다. 필터링 결과가 원문과 다르면 `###`로 바꿔 저장하지 않고 거부합니다.
+
+### 차단, 신고, 알림, 새 글 배지
+
+- 상대가 `hiddenUserIds`에 있어도 `BlockUser`를 거부하지 않고 백엔드를 호출합니다. 거부하면 해제할 수 없고, 상대가 나를 차단했다는 사실이 드러납니다.
+- 응답의 `hiddenUserIds`에 상대가 있으면 같은 게임 서버에 있는 두 유저의 저장 목록에 서로를 추가하고, 없으면 서로를 뺍니다. 상대가 다른 서버에 있으면 상대의 목록은 다음 접속 때 갱신됩니다.
+- 화면은 차단에 성공하면 이미 불러온 상대의 글과 댓글을 지웁니다.
+- `canShareContent`가 `false`인 유저도 `BlockUser`, `Report`, `GetNotifications`, `ReadNotifications`를 쓸 수 있습니다.
+- 요청 한도에 가까워지면 `GetNotifications`와 새 글 확인은 늦추고, `BlockUser`와 `Report`는 늦추지 않고 보냅니다.
+
+새 글은 `Remotes` 폴더의 `RemoteEvent`로 로블록스 서버가 화면에 알립니다.
+
+| 이름 | 화면이 받는 값 |
+|---|---|
+| `NewPosts` | `latestId: number` |
+
+- 로블록스 서버는 접속 인원과 관계없이 25초마다 한 번 `GET /api/posts/latest-id?tab=ALL`을 호출하고, `latestId`가 이전보다 커졌을 때만 모든 화면에 보냅니다. 시작한 뒤 첫 결과는 기준으로만 씁니다.
+- 보내기 전에 저장해 둔 전체 피드의 첫 페이지를 지웁니다. 그래야 새로고침에 새 글이 바로 나옵니다.
+- 화면은 이미 가진 글보다 `latestId`가 크면 전체 탭에만 `새 게시물` 배지를 보여주고, 누르면 배지를 지우고 새로고침합니다.
 
 ### 정책 제한
 
@@ -323,9 +445,10 @@
 | `NOT_FOUND` | 대상이 없거나 권한이 없음 | 404 | O |
 | `ACCOUNT_SUSPENDED` | 정지된 유저의 작성, 팔로우, 프로필 수정 | 403 | O |
 | `CONTENT_SHARING_NOT_ALLOWED` | 공유 콘텐츠가 제한된 유저 | 없음, 로블록스 서버가 판단 | O |
+| `ALREADY_REPORTED` | 이미 신고한 대상 | 409 | O |
 | `INVALID_REQUEST` | 그 밖의 잘못된 값 | 400 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
-| `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
+| `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨, 웹훅 서명이 없거나 틀리거나 시간이 지남 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `INVALID_CREDENTIALS` | 관리자 로그인 정보가 틀림 | 401 | X, 관리자 웹에만 전달 |
 | `LOGIN_LOCKED` | 관리자 로그인을 5번 연속 틀려 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
 | `TOPIC_EXISTS` | 이미 주제가 있는 날짜 | 409 | X, 관리자 웹에만 전달 |
