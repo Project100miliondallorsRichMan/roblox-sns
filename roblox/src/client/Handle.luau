@@ -18,6 +18,10 @@ function Handle.isValid(handle: string): boolean
 	return #handle >= MIN_LENGTH and #handle <= MAX_LENGTH and string.match(handle, "^[a-z0-9_.]+$") ~= nil
 end
 
+function Handle.needsSetup(handle: string?, canShareContent: boolean): boolean
+	return handle == nil and canShareContent
+end
+
 function Handle.messageFor(code: string): string
 	return MESSAGES[code] or MESSAGES.SERVER_ERROR
 end
