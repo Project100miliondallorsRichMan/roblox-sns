@@ -67,11 +67,9 @@ local function fetchLiked(deps: Deps, userId: number, posts: { any }): { [number
 	for _, post in posts do
 		table.insert(items, { userId = userId, postId = post.id })
 	end
+	local result = deps.request("POST", "/api/likes/status", 0, { items = items }, true)
 	local likedByPost = {}
-	local succeeded, result = pcall(deps.request, "POST", "/api/likes/status", 0, { items = items }, true)
-	if not succeeded then
-		warn(`좋아요 조회 실패: {result}`)
-	elseif result.ok then
+	if result.ok then
 		for _, like in result.data.liked do
 			likedByPost[like.postId] = true
 		end
@@ -80,7 +78,7 @@ local function fetchLiked(deps: Deps, userId: number, posts: { any }): { [number
 end
 
 function Likes.new(deps: Deps)
-	return setmetatable({ deps = deps, pending = {}, flushing = false }, Likes)
+	return setmetatable({ deps = deps, pending = {}, marking = {}, flushing = false }, Likes)
 end
 
 function Likes.set(self: any, player: Player, postId: any, liked: any): Result
@@ -94,6 +92,11 @@ function Likes.set(self: any, player: Player, postId: any, liked: any): Result
 	end
 	likedByPost[postId] = liked
 	self.pending[userId] = likedByPost
+	for latest, markingUserId in self.marking do
+		if markingUserId == userId then
+			latest[postId] = liked
+		end
+	end
 	return { ok = true }
 end
 
@@ -101,13 +104,16 @@ function Likes.mark(self: any, userId: number, posts: { any })
 	if #posts == 0 then
 		return
 	end
-	local pendingBefore = table.clone(self.pending[userId] or {})
-	local likedByPost = fetchLiked(self.deps, userId, posts)
-	local pendingNow = self.pending[userId] or {}
-	for _, source in { pendingBefore, pendingNow } do
-		for postId, liked in source do
-			likedByPost[postId] = liked
-		end
+	local latest = table.clone(self.pending[userId] or {})
+	self.marking[latest] = userId
+	local succeeded, fetched = pcall(fetchLiked, self.deps, userId, posts)
+	self.marking[latest] = nil
+	if not succeeded then
+		warn(`좋아요 조회 실패: {fetched}`)
+	end
+	local likedByPost = if succeeded then fetched else {}
+	for postId, liked in latest do
+		likedByPost[postId] = liked
 	end
 	for _, post in posts do
 		post.liked = likedByPost[post.id] == true

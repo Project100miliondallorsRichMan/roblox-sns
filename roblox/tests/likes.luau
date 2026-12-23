@@ -259,17 +259,64 @@ tests["조회 중에 바꾼 값은 조회 전 값과 결과보다 우선한다"]
 	expectMarked(mark(state, 7, { 101, 102 }), { false, true })
 end
 
+tests["조회 중에 취소하고 전송까지 끝나도 취소를 유지한다"] = function()
+	local state = setup()
+	set(state, 7, 101, true)
+	state.respondStatus = function()
+		set(state, 7, 101, false)
+		assert(state.likes:flush())
+		return respondLiked({ 101 })()
+	end
+	expectMarked(mark(state, 7, { 101 }), { false })
+	assert(next(state.likes.marking) == nil)
+end
+
+tests["조회 중에 누른 좋아요가 전송까지 끝나도 유지된다"] = function()
+	local state = setup()
+	state.respondStatus = function()
+		set(state, 7, 101, true)
+		set(state, 8, 102, true)
+		assert(state.likes:flush())
+		return respondLiked({})()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { true, false })
+	assert(next(state.likes.marking) == nil)
+end
+
+tests["같은 유저의 조회가 겹쳐도 모두 방금 누른 값을 쓴다"] = function()
+	local state = setup()
+	local inner
+	state.respondStatus = function()
+		state.respondStatus = function()
+			set(state, 7, 101, true)
+			assert(state.likes:flush())
+			return respondLiked({})()
+		end
+		inner = mark(state, 7, { 101 })
+		set(state, 7, 102, true)
+		assert(state.likes:flush())
+		return respondLiked({})()
+	end
+	expectMarked(mark(state, 7, { 101, 102 }), { true, true })
+	expectMarked(inner, { true })
+	assert(next(state.likes.marking) == nil)
+end
+
 tests["조회에 실패하면 보내지 않은 값만 쓰고 나머지는 false다"] = function()
 	for _, respond in {
 		fail,
 		function()
 			error("연결 실패")
 		end,
+		function()
+			return { ok = true, data = {} }
+		end,
 	} do
 		local state = setup()
 		set(state, 7, 101, true)
 		state.respondStatus = respond
 		expectMarked(mark(state, 7, { 101, 102 }), { true, false })
+		assert(next(state.likes.marking) == nil)
 	end
 end
 
