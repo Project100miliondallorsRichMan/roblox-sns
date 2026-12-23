@@ -49,6 +49,15 @@ tests["피드와 오늘의 주제는 약속한 형식의 예시를 돌려준다"
 	expectFields(expectData("GET", "/api/topics/today").topic, { id = 7, title = "초록색 코디" })
 end
 
+tests["댓글 조회는 다른 유저의 예시를 돌려준다"] = function()
+	local data = expectData("GET", "/api/posts/101/comments?cursor=60")
+	assert(#data.comments == 1 and data.nextCursor == nil)
+	assert(data.comments[1].authorId ~= USER_ID)
+	local comment = data.comments[1]
+	assert(type(comment.id) == "number" and type(comment.createdAt) == "number")
+	assert(type(comment.authorHandle) == "string" and type(comment.content) == "string")
+end
+
 tests["프로필은 경로의 핸들과 형식의 모든 필드를 가진다"] = function()
 	local profile = expectData("GET", "/api/users/some.user_2?limit=12")
 	assert(profile.handle == "some.user_2" and profile.nextCursor == nil)

@@ -1,5 +1,6 @@
 --!strict
 local EXAMPLE_POST_ID = 101
+local EXAMPLE_COMMENT_ID = 55
 local EXAMPLE_USER_ID = 123
 local EXAMPLE_HANDLE = "minsu_01"
 
@@ -19,6 +20,16 @@ local function createPost(userId: number, body: { [string]: any })
 		topicId = body.topicId,
 		likeCount = 0,
 		commentCount = 0,
+		createdAt = os.time(),
+	}
+end
+
+local function createComment(userId: number, content: string)
+	return {
+		id = EXAMPLE_COMMENT_ID,
+		authorId = userId,
+		authorHandle = EXAMPLE_HANDLE,
+		content = content,
 		createdAt = os.time(),
 	}
 end
@@ -51,6 +62,9 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if route == "GET /api/posts" then
 		local example = { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록", topicId = 7 }
 		return { ok = true, data = { posts = { createPost(EXAMPLE_USER_ID, example) } } }
+	end
+	if string.match(route, "^GET /api/posts/%d+/comments$") then
+		return { ok = true, data = { comments = { createComment(EXAMPLE_USER_ID, "예뻐요") } } }
 	end
 	if route == "GET /api/topics/today" then
 		return { ok = true, data = { topic = { id = 7, title = "초록색 코디" } } }
