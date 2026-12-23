@@ -63,6 +63,10 @@
   - 이유: 높이가 같으면 스크롤 위치만으로 보여 줄 글을 계산할 수 있다. 6개는 #11의 임시 기준이고, 저사양 폰에서 느리면 `OutfitLoader.luau`의 `MAX_MODELS`를 줄인다
 - 새 화면(`App.Compose`, `App.Profile`, `App.ProfileEdit`, `App.UserList`)이 없으면 화면 코드는 아무 일도 하지 않는다
   - 이유: UI가 Git에 없어서, 화면을 아직 넣지 않은 팀원의 게임 파일이 멈추지 않게 한다
+- 신고 사유는 `INAPPROPRIATE`, `HARASSMENT`, `SPAM`, `PERSONAL_INFO`, `OTHER` 5개로 한다 (#42)
+  - 이유: 사용자 결정(2026-12-23). 신고하는 유저가 고르기 쉽게 비슷한 사유를 합쳤다
+- 차단과 신고는 글, 댓글, 프로필이 메뉴 하나(`App.SafetyMenu`)를 함께 쓴다. 차단 해제는 이번 접속에서 차단한 유저만 된다 (#52)
+  - 이유: 화면마다 같은 메뉴를 만들지 않는다. 차단 목록 화면은 #40에서 팀이 정한다
 - 위 결정과 각 함수의 시그니처는 사용자가 승인을 맡겨 리드가 정했다(2026-12-23)
 - 역할: 기능별 담당자는 상위 이슈 #83~#92에 있다. 1단계의 남은 이슈는 기존 담당자가 끝낸다. 진행 상황은 GitHub 이슈로 관리한다
 
@@ -90,25 +94,33 @@
 - [x] 관리자 웹의 로그인, 유저 정지와 해제, 주제 등록을 실제 백엔드와 Chrome에서 확인했다. #45, #51을 닫았다. 신고 화면은 신고 API가 없어 확인하지 못했다
 - [x] 차단과 새 글 확인 API(#151), 좋아요 API(#154)와 묶음 전송(#152), 댓글 API(#155, #157)와 댓글 조회 연결(#159) 머지
 - [x] 신고 저장과 자동 숨김(#163, #164), 관리자 댓글 관리(#160), 신고 목록과 처리(#168) 머지. 5명 신고로 숨겨진 글의 정상 처리와 삭제, 댓글 수, 유저 신고를 실제 백엔드와 Chrome에서 확인했다(2026-12-24). #44를 닫았다. #50은 AWS 배포(#6)만 남았다
-- [x] 프로필 글의 좋아요 여부(#166)와 피드의 좋아요 버튼(#167) 머지. Studio에서 아직 확인하지 않았다
+- [x] 프로필 글의 좋아요 여부(#166)와 피드의 좋아요 버튼(#167) 머지
 - [x] 피드 글의 좋아요 여부(#170) 머지. Studio에서 예시 백엔드로 `GetFeed`의 `liked`, 보내기 전 좋아요, 1초 간격을 확인했다. 버튼을 눌러 보는 일과 실제 백엔드 확인은 남았다
+- [x] 댓글 작성과 삭제 연결(#162), 차단과 신고 서버 연결(#165), 댓글 화면(#169, #172), 차단과 신고 메뉴(#174~#176) 머지. Studio 복사본에서 예시 응답으로 좋아요, 댓글 작성과 쿨타임 안내와 삭제, 신고, 차단과 해제를 PC 크기로 눌러 확인했다(2026-12-24). 휴대폰 크기는 피드, 댓글, 메뉴의 배치만 봤다. 실제 백엔드 연결과 휴대폰은 확인하지 않았다
 - [x] draft PR의 백엔드를 모두 합쳐 실제로 실행하고 글 작성, 쿨타임, 팔로우, 프로필, 팔로잉 피드, 검색, 관리자 로그인, 유저 정지, 글 삭제와 백업 복구를 HTTP로 확인했다(2026-12-23)
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
 1. 원본 게임 파일의 `App.Content.Feed`에 피드 UI를 넣는다(#34): `AllTab`과 `FollowingTab`(각각 `Indicator`), `List` 안에 `Template`(`Avatar`, `HandleButton`, 숨긴 `DeleteButton`, `Body.Caption`, 숨긴 `Body.Outfit`)과 `MoreButton`. `Body.Outfit`에는 `Viewport`(안에 `WorldModel`), `Skeleton`, `FailedLabel`, `Caption`이 모두 있어야 한다. 오늘의 주제와 프로필 요약(#37)도 함께 넣는다: `Content.Feed.Topic`과 `Content.RightPanel.Topic`(각각 `TitleButton`, `JoinButton`), `Content.RightPanel.ProfileButton`(`Avatar`, `HandleLabel`, `CountLabel`). 만드는 Studio 스크립트는 yongtrol이 갖고 있다. 그다음 아이디를 눌러 프로필이 열리는지, 글을 쓰면 맨 위에 나오는지 실제 화면으로 확인한다
 2. Studio에서 새 화면의 UI를 만들고 PC와 모바일에서 확인한다(#36, #38, #70). 필요한 이름은 각 화면 코드의 `FindFirstChild`와 `screen.<이름>`에 있다. 이 UI가 모두 들어 있는 확인용 파일 `roblox-sns-check-8.rbxl`과 만드는 스크립트는 MICcall2004가 갖고 있다
+   - 좋아요, 댓글, 차단과 신고 UI(#35, #52)도 함께 옮긴다. minstouch의 `roblox-sns-2026-12-24-safety.rbxl`에 있다. 스크립트는 확인용으로 고친 것이라 옮기지 않는다
+     - 피드 `List.Template`에 `Reactions`(`LikeButton`, `CommentButton`, `NoticeLabel`)와 숨긴 `MenuButton`, `Profile`에 숨긴 `MenuButton`
+     - `Comments`: `CloseButton`, `List`(`Template`(`Avatar`, `HandleButton`, `ContentLabel`, `DeleteButton`, 숨긴 `MenuButton`), `MoreButton`), `Input`, `SubmitButton`, `ErrorLabel`
+     - `SafetyMenu`(화면을 덮는 `TextButton`)의 `Panel`(`TextButton`): `TitleLabel`, `ReportButton`, `BlockButton`, `Reasons`(버튼 이름이 신고 사유), `NoticeLabel`, `CloseButton`
 3. 다른 기능을 기다리는 작업
    - 신고, 알림, 데이터 삭제 형식(#40): 형식은 머지했다. 차단을 해제할 화면, 삭제 요청 확인 담당, 정지된 유저의 재가입을 팀이 정한다
 4. #6: 게임 소유 계정이 정해지면 Roblox Secrets Store에 `server_secret`을 등록한다. 도메인은 `roblox-sns-dev.duckdns.org`로 제한한다. 그다음 `deploy/create-server.sh`를 실제로 끝까지 실행한다
 5. #6 완료 후 1단계 조립(#12)
 6. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
-7. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
+7. 게임을 올린 뒤 실제 휴대폰에서 한 번에 확인: 세로 고정(#9), 키보드가 입력칸을 가리는지(#10, 댓글 포함), 코디 FPS·메모리·로딩(#11), 좋아요·댓글·차단·신고 버튼 터치
+8. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기
 
 ## 주의
 - `main`의 마지막 마이그레이션은 V9다. 새 마이그레이션은 V10부터 쓰고, 머지 직전에 번호가 겹치지 않는지 다시 확인한다
 - 기준 브랜치가 `main`이 아닌 PR은 ready로 바꾸지 않는다. CI가 앞 PR의 브랜치에 자동 머지한다
 - 로블록스의 내 아바타 창(Self View)은 `SetCoreGuiEnabled`로 꺼지지 않아 폰에서 "전체" 탭을 가린다. 유저가 X로 닫을 수 있다. 게시할 때 게임 설정에서 카메라를 끄고 사라지는지 확인한다
+- `TextButton` 안의 `Frame`은 `Active`를 켜도 클릭이 부모 버튼까지 전달된다. `SafetyMenu.Panel`은 `TextButton`이어야 안쪽을 눌러도 닫히지 않는다
+- `MockBackend`는 새 댓글의 id가 예시 댓글과 같아, 백엔드 없이 Studio만 켜면 새로 쓴 댓글이 목록에 보이지 않는다
 - `Compose`, `Profile` 같은 덮는 화면을 Studio에서 만들 때는 `Active`를 켠다. 꺼 두면 클릭이 뒤의 피드와 패널 버튼까지 전달된다
 - 워커 실행: Herdr.app(GUI)에서는 `hc`(herdr-core CLI)를 쓴다. 사용법은 `hc --skill`.
   - 실행: CLAUDE.md 2번의 명령
