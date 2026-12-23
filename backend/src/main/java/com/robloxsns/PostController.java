@@ -1,5 +1,6 @@
 package com.robloxsns;
 
+import java.util.Collections;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,6 +36,11 @@ class PostController {
 	PostPage findFollowingFeed(@RequestHeader("X-Roblox-User-Id") long userId,
 			@RequestParam(required = false) Long cursor, @RequestParam(defaultValue = "10") int limit) {
 		return posts.findByFollowing(userId, cursor, limit);
+	}
+
+	@GetMapping(value = "/api/posts/latest-id", params = "tab=ALL")
+	Map<String, Long> findLatestId() {
+		return Collections.singletonMap("latestId", posts.findLatestId());
 	}
 
 	@DeleteMapping("/api/posts/{id}")

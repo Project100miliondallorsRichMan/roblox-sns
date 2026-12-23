@@ -76,6 +76,10 @@ class PostRepository {
 				""", this::toPost, userId, beforeId, count);
 	}
 
+	Long findLatestId() {
+		return jdbc.queryForObject("SELECT max(id) FROM posts WHERE NOT is_hidden", Long.class);
+	}
+
 	private Post toPost(ResultSet rs, int row) throws SQLException {
 		String outfit = rs.getString("outfit_data");
 		return new Post(rs.getLong("id"), rs.getLong("author_id"), rs.getString("handle"), rs.getString("post_type"),

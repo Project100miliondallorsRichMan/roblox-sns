@@ -29,7 +29,8 @@ async function request(method, path, body) {
     const alreadyDeleted = changesTarget && data.code === "NOT_FOUND";
     if (response.ok || alreadyDeleted) return data;
     if (response.status === 401) showLogin();
-    showMessage(MESSAGES[data.code]);
+    const invalidTopic = path === "/admin/topics" && data.code === "INVALID_REQUEST";
+    showMessage(invalidTopic ? "제목은 1~100자로 입력하세요." : MESSAGES[data.code]);
   } catch {
     showMessage();
   } finally {

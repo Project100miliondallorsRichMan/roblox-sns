@@ -2,7 +2,7 @@
 
 화면, 로블록스 서버, 백엔드가 주고받는 형식입니다. 바꿀 때는 이 형식을 쓰는 다른 기능 담당자 한 명이 확인합니다.
 
-현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
+현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API와 차단, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
 
 3단계의 신고, 알림, 새 글 배지, 데이터 삭제 웹훅도 포함합니다.
 
@@ -146,6 +146,7 @@
 |---|---|---|
 | `GET /api/topics/today` | 없음 | `{ "topic": { "id": 7, "title": "초록색 코디" } }`, 없으면 `{ "topic": null }` |
 | `GET /api/posts` | `tab`, `cursor`, `limit`(기본 10), `topicId` | `{ "posts": [Post], "nextCursor": 92 }` |
+| `GET /api/posts/latest-id` | `tab=ALL` | `{ "latestId": 101 }`, 글이 없으면 `{ "latestId": null }` |
 | `GET /api/posts/{id}/comments` | `cursor`, `limit`(기본 20) | `{ "comments": [Comment], "nextCursor": null }` |
 | `GET /api/users/{handle}` | `cursor`, `limit`(기본 12) | 아래 프로필 |
 
@@ -160,6 +161,7 @@
 
 - `tab=ALL`과 댓글은 모든 유저에게 같은 결과를 보냅니다. `tab=FOLLOWING`은 요청 유저가 팔로우한 유저의 글만 보내고 차단까지 적용합니다.
 - `topicId`는 `tab=ALL`에만 씁니다.
+- `latest-id`는 새 글이 있는지 확인할 때 씁니다. 숨김 글을 뺀 가장 최근 글의 `id`이고, `tab=ALL`만 받습니다.
 - 좋아요 여부는 게시물에 넣지 않고 `POST /api/likes/status`로 따로 조회합니다.
 - 프로필은 `isFollowing`이 보는 유저마다 다르므로 유저끼리 캐시를 공유하지 않습니다.
 
@@ -173,6 +175,8 @@
 | `DELETE /api/comments/{id}` | 없음 | `{}` |
 | `PUT /api/users/{id}/follow` | 없음 | `{}` |
 | `DELETE /api/users/{id}/follow` | 없음 | `{}` |
+| `PUT /api/users/{id}/block` | 없음 | `{ "hiddenUserIds": [123] }` |
+| `DELETE /api/users/{id}/block` | 없음 | `{ "hiddenUserIds": [123] }` |
 | `POST /api/likes/batch` | `{ "likes": [{ "userId": 123, "postId": 101, "liked": true }] }` | `{}` |
 | `POST /api/likes/status` | `{ "items": [{ "userId": 123, "postId": 101 }] }` | `{ "liked": [{ "userId": 123, "postId": 101 }] }` |
 
@@ -183,6 +187,9 @@
 - 없는 주제와 아직 시작하지 않은 주제의 `topicId`, 자기 자신 팔로우는 `INVALID_REQUEST`입니다.
 - 게시물, 댓글, 소개글, 핸들 변경은 60초 쿨타임을 공유합니다. 저장에 성공했을 때만 시작하고, 글 없는 코디 발행은 제외합니다.
 - 팔로우와 좋아요는 같은 요청을 다시 보내도 결과가 같습니다.
+- 차단과 해제도 같은 요청을 다시 보내도 결과가 같습니다. 차단하면 서로의 팔로우를 모두 지우고, 해제해도 팔로우는 되살리지 않습니다.
+- 차단과 해제의 응답은 갱신된 `hiddenUserIds`입니다. 로블록스 서버는 다시 조회하지 않고 이 값으로 바꿉니다. 해제해도 상대가 나를 차단했으면 그 유저가 남습니다.
+- 자기 자신의 차단과 해제는 `INVALID_REQUEST`, 없는 유저의 차단은 `NOT_FOUND`입니다. 없는 유저의 해제는 성공입니다. 정지된 유저도 차단하고 해제할 수 있습니다.
 - `likes` API는 `X-Roblox-User-Id`를 사용하지 않습니다. `likes/batch`는 없는 게시물, 정지된 유저, 차단 관계인 항목만 건너뛰고 나머지를 반영합니다. `likes/status`는 좋아요한 항목만 돌려줍니다. `likes`와 `items`는 각각 최대 1000개이고, 넘으면 `INVALID_REQUEST`입니다. 로블록스 서버는 1000개씩 나눠 보냅니다.
 
 ### 유저 검색과 팔로우 목록 (2차 출시)
@@ -397,6 +404,7 @@
 - 로블록스 서버는 `hiddenUserIds`에 있는 유저의 글과 댓글을 빼고 보내며, 그 유저의 프로필은 `NOT_FOUND`로 응답합니다. 그래서 `posts`와 `comments`가 비어 있어도 다음 페이지가 있을 수 있습니다. 화면은 `nextCursor`로만 끝을 판단합니다.
 - `SearchUsers`, `GetFollowers`, `GetFollowing`은 같은 요청이 처리 중이면 그 결과를 함께 기다리고, 10초 안의 같은 요청에는 저장해 둔 결과를 보냅니다. 새 요청은 Remote마다 2초에 한 번만 처리하고, 더 빠르면 `SERVER_ERROR`를 보냅니다. 화면은 입력이 멈춘 뒤 검색합니다.
 - `SetLike`의 성공은 저장 완료가 아니라 접수입니다. 로블록스 서버가 5초 단위로 모아 보냅니다.
+- `BlockUser`는 `blocked`가 `true`이면 차단, `false`이면 해제입니다. `hiddenUserIds`와 차단 목록은 클라이언트에 보내지 않습니다. 공유 콘텐츠가 제한된 유저도 차단할 수 있어야 하므로 이름을 `Set`으로 시작하지 않습니다.
 - 텍스트는 길이(`INVALID_TEXT`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사합니다. 필터링 결과가 원문과 다르면 `###`로 바꿔 저장하지 않고 거부합니다.
 
 ### 차단, 신고, 알림, 새 글 배지
