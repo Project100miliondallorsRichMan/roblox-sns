@@ -126,6 +126,7 @@ local comments = Comments.new({
 	get = function(userId: number)
 		return registration:get(userId)
 	end,
+	submitText = submitText,
 	request = Backend.request,
 	now = os.clock,
 	wait = task.wait,
@@ -210,6 +211,22 @@ getComments.OnServerInvoke = function(player: Player, postId: any, cursor: any)
 	return { ok = result.ok, comments = data.comments, nextCursor = data.nextCursor, code = result.code }
 end
 getComments.Parent = remotes
+
+local createComment = Instance.new("RemoteFunction")
+createComment.Name = "CreateComment"
+createComment.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, postId: any, content: any)
+	local result = comments:create(player, postId, content)
+	return { ok = result.ok, comment = result.data, code = result.code }
+end)
+createComment.Parent = remotes
+
+local deleteComment = Instance.new("RemoteFunction")
+deleteComment.Name = "DeleteComment"
+deleteComment.OnServerInvoke = function(player: Player, commentId: any)
+	local result = comments:delete(player, commentId)
+	return { ok = result.ok, code = result.code }
+end
+deleteComment.Parent = remotes
 
 local getProfile = Instance.new("RemoteFunction")
 getProfile.Name = "GetProfile"
