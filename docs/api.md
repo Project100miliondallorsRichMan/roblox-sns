@@ -243,17 +243,18 @@
 {
   "notifications": [{
     "id": 88, "type": "LIKE", "actorId": 123, "actorHandle": "minsu_01",
-    "postId": 101, "read": false, "createdAt": 1766448000
+    "postId": 101, "postCaption": "오늘은 초록", "read": false, "createdAt": 1766448000
   }],
   "nextCursor": null
 }
 ```
 
-- `type`: `LIKE`, `COMMENT`, `FOLLOW`. `FOLLOW`이면 `postId`는 `null`입니다.
+- `type`: `LIKE`, `COMMENT`, `FOLLOW`. `FOLLOW`이면 `postId`와 `postCaption`은 `null`입니다.
+- `postCaption`: 알림이 달린 내 글의 `caption`입니다. 설명이 없는 코디는 `null`입니다.
 - 순서, `cursor`, `nextCursor`, `limit` 규칙은 [조회 API](#조회-api)와 같습니다.
-- 본인 행동과 차단 관계인 유저의 알림은 만들지 않습니다. 알림이 생긴 뒤에 차단 관계가 된 유저와 핸들이 없는 유저의 알림은 목록에서 뺍니다.
+- 본인 행동과 차단 관계인 유저의 알림은 만들지 않습니다. 알림이 생긴 뒤에 차단 관계가 된 유저와 핸들이 없는 유저, 숨김 상태인 글의 알림은 목록에서 뺍니다. 차단이나 숨김이 풀리면 다시 보냅니다.
 - 같은 유저가 같은 글에 누른 좋아요와 같은 유저의 팔로우는 취소했다가 다시 해도 알림을 한 번만 만듭니다.
-- 게시물을 삭제하면 그 글의 알림도 지웁니다.
+- 게시물을 삭제하면 그 글의 알림도 지웁니다. 댓글을 삭제하거나 좋아요와 팔로우를 취소해도 알림은 남습니다.
 - `POST /api/notifications/read`는 내 알림 중 `id`가 `lastId` 이하인 것을 모두 읽음으로 바꿉니다. 같은 요청을 다시 보내도 결과가 같습니다.
 
 ## 데이터 삭제 웹훅
