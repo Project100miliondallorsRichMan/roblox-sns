@@ -88,6 +88,7 @@ local posts = Posts.new({
 	end,
 	submitText = submitText,
 	request = Backend.request,
+	now = os.clock,
 })
 
 local likeStatus = LikeStatus.new({

@@ -43,6 +43,7 @@ local function setup()
 			table.insert(state.requests, { method = method, path = path, userId = userId, body = body })
 			return state.respond()
 		end,
+		now = now,
 	})
 	state.handle = Handle.new({
 		get = get,
@@ -121,12 +122,46 @@ tests["텍스트 카드는 코디를 읽지 않고 글 검사를 거친다"] = f
 	assert(#state.requests == 1)
 end
 
-tests["글 없는 코디는 쿨타임과 글 검사 없이 저장한다"] = function()
+tests["글 없는 코디는 글 쿨타임과 글 검사 없이 저장한다"] = function()
 	local state = setup()
 	assert(state.posts:create(PLAYER, { type = "OUTFIT" }).ok)
+	state.time += 10
 	assert(state.posts:create(PLAYER, { type = "OUTFIT", caption = "" }).ok)
 	assert(state.submitCalls == 0 and #state.requests == 2)
 	expectBody(state.requests[2].body, { type = "OUTFIT", outfit = OUTFIT })
+end
+
+tests["글 없는 코디는 성공하고 10초가 지나야 다시 발행하고 글 있는 발행은 막지 않는다"] = function()
+	local state = setup()
+	local outfit = { type = "OUTFIT" }
+	local respond = state.respond
+	state.respond = function()
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	expectCode(state.posts:create(PLAYER, outfit), "SERVER_ERROR")
+	state.respond = respond
+	assert(state.posts:create(PLAYER, { type = "OUTFIT", caption = "글" }).ok)
+	assert(state.posts:create(PLAYER, outfit).ok)
+	assert(#state.requests == 3)
+
+	state.time += 9.9
+	local readCount = 0
+	state.readOutfit = function()
+		readCount += 1
+		return OUTFIT
+	end
+	expectCode(state.posts:create(PLAYER, outfit), "SERVER_ERROR")
+	expectCode(state.posts:create(PLAYER, { type = "OUTFIT", caption = "" }), "SERVER_ERROR")
+	assert(readCount == 0 and #state.requests == 3)
+	state.time = 110
+	assert(state.posts:create(PLAYER, outfit).ok)
+
+	state.time = 160
+	assert(state.posts:create(PLAYER, outfit).ok)
+	assert(state.posts:create(PLAYER, { type = "OUTFIT", caption = "글" }).ok)
+	assert(#state.requests == 6)
+	state.posts:remove(PLAYER.UserId)
+	assert(next(state.posts.allowedAt) == nil)
 end
 
 tests["코디를 읽지 못하면 저장하지 않고 바로 다시 시도할 수 있다"] = function()
@@ -203,6 +238,7 @@ tests["작성과 삭제는 각각 하나씩만 처리하고 끝나면 다시 받
 	assert(#state.requests == 2)
 	assert(coroutine.resume(creating.thread) and creating.result.ok)
 	assert(coroutine.resume(deleting.thread) and deleting.result.ok)
+	state.time += 10
 	assert(create().ok and delete().ok)
 end
 
@@ -217,6 +253,7 @@ tests["나갔다 돌아온 유저의 새 요청은 이전 요청이 끝나도 �
 	assert(coroutine.resume(before.thread))
 	expectCode(create(), "SERVER_ERROR")
 	assert(coroutine.resume(after.thread) and after.result.ok)
+	state.time += 10
 	assert(create().ok)
 end
 

@@ -65,6 +65,7 @@ local function setup()
 		end,
 		submitText = submitText,
 		request = request,
+		now = now,
 	})
 	return state
 end
@@ -121,6 +122,7 @@ tests["같은 글의 동시 조회는 한 번만 부르고 5초 동안 함께 �
 	expectComments(first.result, { 55, 54 })
 	expectComments(second.result, { 55, 54 })
 	assert(#state.requests == 1 and state.requests[1].name == `GET {LIST_PATH}`)
+	assert(state.requests[1].userId == 0)
 
 	state.now = 104.9
 	expectComments(state.comments:list(OTHER_PLAYER, 101), { 55, 54 })

@@ -57,8 +57,8 @@ function Backend.request(
 	if baseUrl == nil then
 		return MockBackend.respond(method, path, userId, body)
 	end
-	if not budget:acquire(canWait == true) then
-		warn(`요청 한도 초과: {method} {path} 최근 1분 {budget:count()}회`)
+	if not budget:acquire(userId, canWait == true) then
+		warn(`요청 한도 초과: {method} {path} 유저 {userId}, 서버 전체 최근 1분 {budget:count()}회`)
 		return { ok = false, code = "SERVER_ERROR" }
 	end
 	local succeeded, result = pcall(send, method, path, userId, body)

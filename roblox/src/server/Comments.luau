@@ -40,7 +40,7 @@ local function isCached(self: any, path: string): boolean
 	return entry ~= nil and self.deps.now() < entry.expiresAt
 end
 
-local function loadShared(self: any, path: string, userId: number): Result
+local function loadShared(self: any, path: string): Result
 	local deps: Deps = self.deps
 	if isCached(self, path) then
 		local cached: Entry = self.entries[path]
@@ -57,7 +57,7 @@ local function loadShared(self: any, path: string, userId: number): Result
 	end
 	local entry: Entry = { expiresAt = math.huge }
 	self.entries[path] = entry
-	local succeeded, response = pcall(deps.request, "GET", path, userId, nil, true)
+	local succeeded, response = pcall(deps.request, "GET", path, 0, nil, true)
 	if not succeeded then
 		warn(`댓글 조회 실패: {response}`)
 	end
@@ -102,7 +102,7 @@ function Comments.list(self: any, player: Player, postId: any, cursor: any): Res
 		if not isCached(self, path) and not takeTurn(self, userId) then
 			return { ok = false, code = "SERVER_ERROR" }
 		end
-		local result = loadShared(self, path, userId)
+		local result = loadShared(self, path)
 		local session = deps.get(userId)
 		if not result.ok or not session then
 			return { ok = false, code = result.code or "SERVER_ERROR" }

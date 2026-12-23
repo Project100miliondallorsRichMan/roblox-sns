@@ -2,6 +2,7 @@
 local Requests = require("./Requests")
 
 local MAX_CAPTION_LENGTH = 150
+local OUTFIT_INTERVAL_SECONDS = 10
 local BG_PRESETS = { "CORAL", "AMBER", "MINT", "SKY", "LAVENDER", "CHARCOAL" }
 
 type Result = { ok: boolean, data: any?, code: string? }
@@ -11,6 +12,7 @@ type Deps = {
 	readOutfit: (number) -> { [string]: any },
 	submitText: (Player, any, number, (string) -> Result) -> Result,
 	request: (string, string, number, { [string]: any }?) -> Result,
+	now: () -> number,
 }
 
 local Posts = {}
@@ -24,7 +26,7 @@ local function isValid(value: any): boolean
 end
 
 function Posts.new(deps: Deps)
-	return setmetatable({ deps = deps, creating = {}, deleting = {} }, Posts)
+	return setmetatable({ deps = deps, creating = {}, deleting = {}, allowedAt = {} }, Posts)
 end
 
 function Posts.create(self: any, player: Player, value: any): Result
@@ -52,7 +54,14 @@ function Posts.create(self: any, player: Player, value: any): Result
 
 	return Requests.runExclusive(self.creating, userId, function()
 		if isOutfit and (value.caption == nil or value.caption == "") then
-			return save(nil)
+			if deps.now() < (self.allowedAt[userId] or 0) then
+				return { ok = false, code = "SERVER_ERROR" }
+			end
+			local result = save(nil)
+			if result.ok and deps.get(userId) then
+				self.allowedAt[userId] = deps.now() + OUTFIT_INTERVAL_SECONDS
+			end
+			return result
 		end
 		return deps.submitText(player, value.caption, MAX_CAPTION_LENGTH, save)
 	end)
@@ -70,6 +79,7 @@ end
 function Posts.remove(self: any, userId: number)
 	self.creating[userId] = nil
 	self.deleting[userId] = nil
+	self.allowedAt[userId] = nil
 end
 
 return Posts
