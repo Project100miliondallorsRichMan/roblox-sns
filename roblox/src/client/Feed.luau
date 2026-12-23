@@ -1,0 +1,132 @@
+--!strict
+
+local Errors = require(script.Parent.Errors)
+local FeedState = require(script.Parent.FeedState)
+
+local REMOTE_TIMEOUT_SECONDS = 5
+local DEFAULT_CARD_COLOR = Color3.fromRGB(128, 128, 128)
+local DARK_TEXT_COLOR = Color3.fromRGB(26, 26, 26)
+local EMPTY_MESSAGES = {
+	ALL = "아직 올라온 글이 없어요",
+	FOLLOWING = "팔로우한 유저의 글이 아직 없어요",
+}
+
+local Feed = {}
+
+local function textColorOn(background: Color3): Color3
+	local brightness = background.R * 0.299 + background.G * 0.587 + background.B * 0.114
+	return if brightness > 0.5 then DARK_TEXT_COLOR else Color3.new(1, 1, 1)
+end
+
+function Feed.start(app: ScreenGui, remotes: Folder, openProfile: ((handle: string) -> ())?): ()
+	local screen = (app:FindFirstChild("Content") :: any).Feed
+	local list = screen:FindFirstChild("List")
+	if not list then
+		return
+	end
+	local compose = app:FindFirstChild("Compose")
+	local presets = compose and compose:FindFirstChild("Presets")
+	local tabs = { ALL = screen.AllTab, FOLLOWING = screen.FollowingTab }
+	local moreButton = list.MoreButton
+	local cards: { [any]: any } = {}
+	local state: any
+
+	local function createCard(post: any): any
+		local card = list.Template:Clone()
+		local preset = post.bgPreset and presets and presets:FindFirstChild(post.bgPreset) :: any
+		local color = if preset then preset.BackgroundColor3 else DEFAULT_CARD_COLOR
+		card.Avatar.Image = `rbxthumb://type=AvatarHeadShot&id={post.authorId}&w=150&h=150`
+		card.HandleButton.Text = `@{post.authorHandle}`
+		card.HandleButton.Activated:Connect(function()
+			if openProfile then
+				openProfile(post.authorHandle)
+			end
+		end)
+		card.Body.BackgroundColor3 = color
+		card.Body.Caption.TextColor3 = textColorOn(color)
+		card.Body.Caption.Text = if post.type == "OUTFIT" then `코디\n{post.caption or ""}` else post.caption or ""
+		card.Visible = true
+		card.Parent = list
+		return card
+	end
+
+	local function renderCards(width: number, cardHeight: number): number
+		local first, last =
+			FeedState.visibleRange(list.CanvasPosition.Y, list.AbsoluteWindowSize.Y, cardHeight, #state.posts)
+		local visible: { [any]: number } = {}
+		for index = first, last do
+			visible[state.posts[index]] = index
+		end
+		for post, card in cards do
+			if not visible[post] then
+				card:Destroy()
+				cards[post] = nil
+			end
+		end
+		for post, index in visible do
+			local card = cards[post] or createCard(post)
+			cards[post] = card
+			card.Size = UDim2.fromOffset(width, cardHeight)
+			card.Position = UDim2.fromOffset(0, (index - 1) * cardHeight)
+		end
+		return last
+	end
+
+	local function render()
+		for name, tab in tabs do
+			tab.Indicator.Visible = name == state.tab
+		end
+		local width = list.AbsoluteWindowSize.X
+		if width == 0 then
+			return
+		end
+		local count = #state.posts
+		local size = list.Template.Size
+		local cardHeight = width * size.Y.Scale + size.Y.Offset
+		local isEmpty = state.isLoaded and count == 0 and not state.nextCursor
+
+		moreButton.Text = if state.loading
+			then "불러오는 중..."
+			elseif state.errorCode then Errors.messageFor(state.errorCode)
+			elseif isEmpty then EMPTY_MESSAGES[state.tab]
+			else "더 보기"
+		moreButton.Visible = state.loading or state.errorCode ~= nil or state.nextCursor ~= nil or isEmpty
+		moreButton.Interactable = not state.loading and not isEmpty
+		moreButton.Position = UDim2.fromOffset(0, count * cardHeight)
+		list.CanvasSize = UDim2.fromOffset(0, count * cardHeight + moreButton.Size.Y.Offset)
+
+		local last = renderCards(width, cardHeight)
+		local canLoad = state.canLoadEndlessly and state.nextCursor and not state.loading and not state.errorCode
+		if canLoad and last >= count then
+			task.spawn(state.loadMore, state)
+		end
+	end
+
+	state = FeedState.new({
+		invoke = function(name: string, ...: any): any
+			local remote = remotes:WaitForChild(name, REMOTE_TIMEOUT_SECONDS) :: RemoteFunction?
+			if not remote then
+				return { ok = false, code = "SERVER_ERROR" }
+			end
+			local succeeded, response = pcall(remote.InvokeServer, remote, ...)
+			return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
+		end,
+		changed = render,
+	})
+
+	list.Template.Visible = false
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(render)
+	list:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(render)
+	moreButton.Activated:Connect(function()
+		state:loadMore()
+	end)
+	for name, tab in tabs do
+		tab.Activated:Connect(function()
+			list.CanvasPosition = Vector2.zero
+			state:select(name)
+		end)
+	end
+	task.spawn(state.select, state, "ALL")
+end
+
+return Feed
