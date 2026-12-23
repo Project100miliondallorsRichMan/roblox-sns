@@ -189,7 +189,21 @@ function Profile.start(app: ScreenGui, remotes: Folder): { open: (handle: string
 	ProfileEdit.start(app, remotes, function()
 		open(nil)
 	end)
-	UserList.start(app, remotes, open)
+	local userList = UserList.start(app, remotes, open)
+	local function connectList(buttonName: string, openList: (userId: number) -> ())
+		local button = screen:FindFirstChild(buttonName, true)
+		if button then
+			button.Activated:Connect(function()
+				if profile then
+					openList(profile.userId)
+				end
+			end)
+		end
+	end
+	if userList then
+		connectList("FollowersButton", userList.openFollowers)
+		connectList("FollowingButton", userList.openFollowing)
+	end
 	return { open = open }
 end
 
