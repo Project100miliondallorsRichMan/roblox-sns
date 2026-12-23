@@ -89,12 +89,23 @@ local posts = Posts.new({
 	request = Backend.request,
 })
 
+local likes = Likes.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+	wait = task.wait,
+})
+
 local profiles = Profiles.new({
 	get = function(userId: number)
 		return registration:get(userId)
 	end,
 	submitText = submitText,
 	request = Backend.request,
+	markLiked = function(userId: number, viewedPosts: { any })
+		likes:mark(userId, viewedPosts)
+	end,
 })
 
 local userLists = UserLists.new({
@@ -112,14 +123,6 @@ local feed = Feed.new({
 	end,
 	request = Backend.request,
 	now = os.clock,
-	wait = task.wait,
-})
-
-local likes = Likes.new({
-	get = function(userId: number)
-		return registration:get(userId)
-	end,
-	request = Backend.request,
 	wait = task.wait,
 })
 

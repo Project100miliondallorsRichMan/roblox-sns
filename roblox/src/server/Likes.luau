@@ -11,7 +11,7 @@ type Session = { handle: string?, hiddenUserIds: { number } }
 type Like = { userId: number, postId: number, liked: boolean }
 type Deps = {
 	get: (number) -> Session?,
-	request: (string, string, number, { [string]: any }?) -> Result,
+	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
 	wait: (number) -> (),
 }
 
@@ -62,6 +62,23 @@ local function removeSent(pending: { [number]: { [number]: boolean } }, batch: {
 	end
 end
 
+local function fetchLiked(deps: Deps, userId: number, posts: { any }): { [number]: boolean }
+	local items = {}
+	for _, post in posts do
+		table.insert(items, { userId = userId, postId = post.id })
+	end
+	local likedByPost = {}
+	local succeeded, result = pcall(deps.request, "POST", "/api/likes/status", 0, { items = items }, true)
+	if not succeeded then
+		warn(`좋아요 조회 실패: {result}`)
+	elseif result.ok then
+		for _, like in result.data.liked do
+			likedByPost[like.postId] = true
+		end
+	end
+	return likedByPost
+end
+
 function Likes.new(deps: Deps)
 	return setmetatable({ deps = deps, pending = {}, flushing = false }, Likes)
 end
@@ -78,6 +95,23 @@ function Likes.set(self: any, player: Player, postId: any, liked: any): Result
 	likedByPost[postId] = liked
 	self.pending[userId] = likedByPost
 	return { ok = true }
+end
+
+function Likes.mark(self: any, userId: number, posts: { any })
+	if #posts == 0 then
+		return
+	end
+	local pendingBefore = table.clone(self.pending[userId] or {})
+	local likedByPost = fetchLiked(self.deps, userId, posts)
+	local pendingNow = self.pending[userId] or {}
+	for _, source in { pendingBefore, pendingNow } do
+		for postId, liked in source do
+			likedByPost[postId] = liked
+		end
+	end
+	for _, post in posts do
+		post.liked = likedByPost[post.id] == true
+	end
 end
 
 function Likes.flush(self: any): boolean

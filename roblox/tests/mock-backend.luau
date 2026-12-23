@@ -92,6 +92,11 @@ tests["차단은 상대가 든 목록을, 해제는 빈 목록을 돌려준다"]
 	assert(#expectData("DELETE", "/api/users/123/block").hiddenUserIds == 0)
 end
 
+tests["좋아요 조회는 좋아요한 글이 없는 목록을 돌려준다"] = function()
+	local data = expectData("POST", "/api/likes/status", { items = { { userId = USER_ID, postId = 101 } } })
+	assert(type(data.liked) == "table" and #data.liked == 0)
+end
+
 tests["삭제와 팔로우와 좋아요 전송과 신고만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },
