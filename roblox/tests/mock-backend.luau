@@ -1,0 +1,83 @@
+local MockBackend = require("../src/server/MockBackend")
+
+local USER_ID = 7
+
+local function expectData(method, path, body)
+	local result = MockBackend.respond(method, path, USER_ID, body)
+	assert(result.ok == true and type(result.data) == "table", `{method} {path}: {result.code}`)
+	return result.data
+end
+
+local function expectFields(actual, expected)
+	for key, value in expected do
+		assert(actual[key] == value, `{key}: {actual[key]}`)
+	end
+end
+
+local tests = {}
+
+tests["접속할 때마다 핸들이 없고 숨길 유저가 비어 있다"] = function()
+	local first = expectData("POST", "/api/users/sync", { username = "blox_minsu" })
+	assert(first.handle == nil and #first.hiddenUserIds == 0)
+	first.handle = "minsu_01"
+	table.insert(first.hiddenUserIds, 3)
+	local second = expectData("POST", "/api/users/sync", { username = "blox_minsu" })
+	assert(second.handle == nil and #second.hiddenUserIds == 0)
+end
+
+tests["프로필 수정은 보낸 핸들과 소개글을 돌려준다"] = function()
+	assert(expectData("PATCH", "/api/users/me/profile", { handle = "new_name" }).handle == "new_name")
+	assert(expectData("PATCH", "/api/users/me/profile", { bio = "새 소개글" }).bio == "새 소개글")
+end
+
+tests["텍스트 카드 작성은 보낸 값과 새 게시물 값을 돌려준다"] = function()
+	local body = { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록", topicId = 7 }
+	local post = expectData("POST", "/api/posts", body)
+	expectFields(post, body)
+	expectFields(post, { authorId = USER_ID, likeCount = 0, commentCount = 0 })
+	assert(post.outfit == nil)
+	assert(type(post.id) == "number" and type(post.createdAt) == "number")
+	assert(type(post.authorHandle) == "string")
+end
+
+tests["프로필은 경로의 핸들과 형식의 모든 필드를 가진다"] = function()
+	local profile = expectData("GET", "/api/users/some.user_2?limit=12")
+	assert(profile.handle == "some.user_2" and profile.nextCursor == nil)
+	local types = {
+		userId = "number",
+		bio = "string",
+		postCount = "number",
+		followerCount = "number",
+		followingCount = "number",
+		isFollowing = "boolean",
+		posts = "table",
+	}
+	for key, expected in types do
+		assert(type(profile[key]) == expected, `{key}: {type(profile[key])}`)
+	end
+end
+
+tests["삭제와 팔로우만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
+	for _, request in {
+		{ "DELETE", "/api/posts/101" },
+		{ "PUT", "/api/users/123/follow" },
+		{ "DELETE", "/api/users/123/follow" },
+	} do
+		assert(next(expectData(request[1], request[2])) == nil)
+	end
+	for _, request in {
+		{ "GET", "/api/unknown" },
+		{ "GET", "/api/users/sync/follow" },
+		{ "POST", "/api/posts/101/comments" },
+		{ "POST", "/api/users/123/follow" },
+		{ "DELETE", "/api/posts/abc" },
+	} do
+		local result = MockBackend.respond(request[1], request[2], USER_ID, {})
+		assert(result.ok == false and result.code == "SERVER_ERROR", `{request[1]} {request[2]}`)
+	end
+end
+
+for name, test in tests do
+	test()
+	print("통과: " .. name)
+end

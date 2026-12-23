@@ -1,0 +1,5 @@
+[Unit]
+Description=roblox-sns DB backup
+[Service]
+Type=oneshot
+ExecStart=/opt/roblox-sns/backup.sh

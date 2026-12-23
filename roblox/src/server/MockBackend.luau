@@ -1,0 +1,65 @@
+--!strict
+local EXAMPLE_POST_ID = 101
+local EXAMPLE_USER_ID = 123
+local EXAMPLE_HANDLE = "minsu_01"
+
+type Result = { ok: boolean, data: any?, code: string? }
+
+local MockBackend = {}
+
+local function createPost(userId: number, body: { [string]: any })
+	return {
+		id = EXAMPLE_POST_ID,
+		authorId = userId,
+		authorHandle = EXAMPLE_HANDLE,
+		type = body.type,
+		outfit = body.outfit,
+		bgPreset = body.bgPreset,
+		caption = body.caption,
+		topicId = body.topicId,
+		likeCount = 0,
+		commentCount = 0,
+		createdAt = os.time(),
+	}
+end
+
+local function createProfile(handle: string)
+	return {
+		userId = EXAMPLE_USER_ID,
+		handle = handle,
+		bio = "코디 기록장",
+		postCount = 0,
+		followerCount = 30,
+		followingCount = 5,
+		isFollowing = false,
+		posts = {},
+		nextCursor = nil,
+	}
+end
+
+function MockBackend.respond(method: string, path: string, userId: number, body: { [string]: any }?): Result
+	local route = `{method} {string.split(path, "?")[1]}`
+	if route == "POST /api/users/sync" then
+		return { ok = true, data = { handle = nil, hiddenUserIds = {} } }
+	end
+	if route == "PATCH /api/users/me/profile" and body then
+		return { ok = true, data = { handle = body.handle, bio = body.bio } }
+	end
+	if route == "POST /api/posts" and body then
+		return { ok = true, data = createPost(userId, body) }
+	end
+	if
+		string.match(route, "^DELETE /api/posts/%d+$")
+		or string.match(route, "^PUT /api/users/%d+/follow$")
+		or string.match(route, "^DELETE /api/users/%d+/follow$")
+	then
+		return { ok = true, data = {} }
+	end
+	local handle = string.match(route, "^GET /api/users/([a-z0-9_.]+)$")
+	if handle then
+		return { ok = true, data = createProfile(handle) }
+	end
+	return { ok = false, code = "SERVER_ERROR" }
+end
+
+return MockBackend

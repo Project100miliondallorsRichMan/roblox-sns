@@ -43,6 +43,8 @@
 - 백엔드 테스트는 Testcontainers의 `postgres:18-alpine`에서 실행한다. 로컬 `compose.yaml`과 개발 서버의 DB도 PostgreSQL 18로 맞춘다
 - 개발 서버는 EC2 `t4g.small` 1대에서 백엔드, DB, Caddy를 컨테이너로 실행한다. RDS는 출시 전에 옮긴다. 구성은 `docs/deploy.md`에 있다
   - 이유: 사용자 결정(2026-12-23). 월 약 3만 원 이내로 쓴다. 대신 서버가 고장 나면 마지막 백업(매일 1회) 이후의 데이터는 사라진다
+- 개발 서버는 평소에 지워 두고 실제 게임이나 휴대폰에서 확인할 때만 `deploy/create-server.sh`로 만든다. 다 쓰면 `deploy/delete-server.sh`로 지운다. 일상 개발은 로컬 백엔드로 한다
+  - 이유: 사용자 결정(2026-12-23). 서버를 꺼도 나오는 디스크 비용을 없앤다. 대신 S3 백업이 7일 뒤 지워지므로 오래 남길 데이터는 두지 않는다
 - 핸들 중복은 미리 조회하지 않고 DB의 `UNIQUE`로 막는다
   - 이유: 조회와 저장 사이에 다른 유저가 먼저 저장할 수 있다
 - 역할: 기능별 담당자는 상위 이슈 #83~#92에 있다. 1단계의 남은 이슈는 기존 담당자가 끝낸다. 진행 상황은 GitHub 이슈로 관리한다
@@ -56,11 +58,14 @@
 - [x] Studio에서 예시 응답으로 접속부터 핸들 저장까지 확인 (#12 댓글)
 - [x] 2단계 데이터 형식 머지 (#80). 코디 형식(`outfit`)은 잠정이며 #11 측정 후 별도 PR로 맞춘다
 - [x] 요청 한도 관리(#79)와 공유 콘텐츠 정책 확인(#81) 머지 (#28)
-- [ ] 개발용 AWS 배포 (#6): 서버, DB, HTTPS, 매일 백업이 동작하고 예산 100% 자동 중지를 연결했다. 백업 복원, 외부 포트 차단, 서버 재시작도 확인했다(2026-12-23). Roblox Secrets Store 등록과 `BASE_URL` 설정이 남았다
+- [ ] 개발용 AWS 배포 (#6): 서버, DB, HTTPS, 매일 백업이 동작하고 예산 100% 자동 중지를 연결했다. 백업 복원, 외부 포트 차단, 서버 재시작도 확인했다(2026-12-23). 고정 IP를 반납하고 서버를 만들고 지우는 스크립트를 추가했다. 재생성 스크립트는 실제로 끝까지 실행해 보지 않았다. `BackendTarget.luau`와 Roblox Secrets Store 등록이 남았다
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
-1. #6 배포: Roblox Secrets Store에 `server_secret`을 등록하고 `Backend.luau`의 `BASE_URL`을 `https://roblox-sns-dev.duckdns.org`로 설정한다
+1. #6 배포
+   - `deploy/delete-server.sh`와 `deploy/create-server.sh`를 실제로 끝까지 실행해 확인한다
+   - `feat/backend-target`의 `BackendTarget.luau`를 머지한다. Studio는 로컬 비밀키가 있으면 localhost, 없으면 예시 응답을 쓰고, 실제 게임은 AWS를 쓴다
+   - 게임 소유 계정이 정해지면 Roblox Secrets Store에 `server_secret`을 등록한다
 2. #6 완료 후 1단계 조립 (#12)
 3. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
 4. 화면: `canShareContent`가 `false`이면 핸들 설정 화면을 건너뛰기

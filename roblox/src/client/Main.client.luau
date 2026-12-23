@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
+local Compose = require(script.Parent.Compose)
 local Layout = require(script.Parent.Layout)
 local Onboarding = require(script.Parent.Onboarding)
 
@@ -22,4 +23,5 @@ end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 
+Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)

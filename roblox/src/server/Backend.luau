@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local BackendTarget = require(script.Parent.BackendTarget)
 local Budget = require(script.Parent.Budget)
+local MockBackend = require(script.Parent.MockBackend)
 
 local TIMEOUT_SECONDS = 5
 local FORWARDED_CODES = {
@@ -11,6 +12,9 @@ local FORWARDED_CODES = {
 	HANDLE_TAKEN = true,
 	HANDLE_CHANGE_LIMIT = true,
 	TEXT_COOLDOWN = true,
+	INVALID_TEXT = true,
+	NOT_FOUND = true,
+	ACCOUNT_SUSPENDED = true,
 }
 
 export type Result = { ok: boolean, data: any?, code: string? }
@@ -30,7 +34,7 @@ local function send(method: string, path: string, userId: number, body: { [strin
 			["X-Server-Secret"] = HttpService:GetSecret("server_secret"),
 			["X-Roblox-User-Id"] = tostring(userId),
 		} :: any,
-		Body = HttpService:JSONEncode(body),
+		Body = if body then HttpService:JSONEncode(body) else nil,
 		Timeout = TIMEOUT_SECONDS,
 	} :: any)
 	local decoded, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
@@ -46,11 +50,11 @@ function Backend.request(
 	method: string,
 	path: string,
 	userId: number,
-	body: { [string]: any },
+	body: { [string]: any }?,
 	canWait: boolean?
 ): Result
 	if baseUrl == nil then
-		return { ok = true, data = { handle = body.handle, hiddenUserIds = {} } }
+		return MockBackend.respond(method, path, userId, body)
 	end
 	if not budget:acquire(canWait == true) then
 		warn(`요청 한도 초과: {method} {path} 최근 1분 {budget:count()}회`)
