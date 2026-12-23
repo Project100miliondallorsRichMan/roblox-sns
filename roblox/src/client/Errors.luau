@@ -6,6 +6,7 @@ local MESSAGES: { [string]: string } = {
 	INVALID_TEXT = "글이 비어 있거나 너무 길어요. 글자 수를 확인해 주세요.",
 	INVALID_BIO = "소개글은 줄바꿈 없이 80자까지 쓸 수 있어요.",
 	PRESET_REQUIRED = "배경색을 골라 주세요.",
+	ALREADY_REPORTED = "이미 신고한 대상이에요.",
 	NOT_FOUND = "대상을 찾을 수 없어요.",
 	ACCOUNT_SUSPENDED = "정지된 계정은 이 기능을 사용할 수 없어요.",
 	CONTENT_SHARING_NOT_ALLOWED = "이 계정은 콘텐츠를 공유할 수 없어요.",

@@ -199,6 +199,50 @@ tests["지운 댓글은 늦게 온 조회 결과에도 다시 나오지 않는�
 	expectComments(state, { 9, 7 })
 end
 
+local function respondWithAuthors(context)
+	context.responses.GetComments = function(_, cursor)
+		return if cursor
+			then { ok = true, comments = { { id = 7, authorId = 20 }, { id = 6, authorId = 10 } } }
+			else { ok = true, comments = { { id = 9, authorId = 20 }, { id = 8, authorId = 10 } }, nextCursor = 8 }
+	end
+end
+
+tests["차단하면 불러온 댓글에서 그 유저의 댓글만 빠진다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:open(createPost(101))
+	state:loadMore()
+	state:setHidden(20, true)
+	expectComments(state, { 8, 6 })
+end
+
+tests["차단 전에 시작한 조회의 늦은 응답에서도 그 유저의 댓글을 뺀다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:open(createPost(101))
+	pause(context, "GetComments")
+	local loading = start(function()
+		state:loadMore()
+	end)
+	state:setHidden(20, true)
+	assert(coroutine.resume(loading))
+	expectComments(state, { 8, 6 })
+end
+
+tests["차단을 해제하면 다음 조회부터 그 유저의 댓글이 들어온다"] = function()
+	local context = setup()
+	local state = context.state
+	respondWithAuthors(context)
+	state:open(createPost(101))
+	state:setHidden(20, true)
+	state:setHidden(20, false)
+	expectComments(state, { 8 })
+	state:open(state.post)
+	expectComments(state, { 9, 8 })
+end
+
 for name, test in tests do
 	test()
 	print(`통과: {name}`)

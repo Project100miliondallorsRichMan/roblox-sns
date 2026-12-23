@@ -18,6 +18,7 @@ function CommentState.new(deps: Deps)
 		submitError = nil :: string?,
 		version = 0,
 		deletedIds = {} :: { [number]: boolean },
+		hiddenUserIds = {} :: { [number]: boolean },
 	}, CommentState)
 end
 
@@ -45,7 +46,8 @@ local function load(self: any)
 	self.loading = false
 	if response.ok then
 		for _, comment in response.comments do
-			if not self.deletedIds[comment.id] and not indexOf(self.comments, comment.id) then
+			local isRemoved = self.deletedIds[comment.id] or self.hiddenUserIds[comment.authorId]
+			if not isRemoved and not indexOf(self.comments, comment.id) then
 				table.insert(self.comments, comment)
 			end
 		end
@@ -113,6 +115,23 @@ function CommentState.delete(self: any, commentId: number): boolean
 	end
 	self.deps.changed()
 	return true
+end
+
+function CommentState.setHidden(self: any, userId: number, hidden: boolean)
+	self.hiddenUserIds[userId] = hidden
+	if not hidden then
+		return
+	end
+	local removed = false
+	for index = #self.comments, 1, -1 do
+		if self.comments[index].authorId == userId then
+			table.remove(self.comments, index)
+			removed = true
+		end
+	end
+	if removed then
+		self.deps.changed()
+	end
 end
 
 function CommentState.canDelete(self: any, comment: any): boolean
