@@ -218,6 +218,7 @@
 - 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 5번 연속 틀리면 15분 동안 `LOGIN_LOCKED`를 보냅니다.
 - 유저의 `status`는 `ACTIVE` 또는 `SUSPENDED`입니다.
 - `topicDate`는 UTC 날짜입니다. 이미 주제가 있는 날짜이면 `TOPIC_EXISTS`를 보냅니다.
+- 주제 `title`은 앞뒤 공백을 지운 뒤 1~100자입니다. 벗어나면 `INVALID_REQUEST`를 보냅니다.
 - `{ "hidden": false }`는 숨김을 해제합니다.
 - 댓글을 삭제하면 게시물의 `comment_count`를 맞춥니다.
 - 대상이 없으면 `NOT_FOUND`를 보냅니다.
