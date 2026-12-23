@@ -9,6 +9,7 @@ type Deps = {
 	get: (number) -> Session?,
 	filter: (string, number) -> string,
 	save: (Player, string) -> Result,
+	submitText: (Player, any, number, (string) -> Result) -> Result,
 	now: () -> number,
 }
 
@@ -54,7 +55,11 @@ function Handle.set(self: any, player: Player, value: any): Result
 	end
 
 	self.allowedAt[player.UserId] = math.huge
-	local result = filterAndSave(self.deps, player, value)
+	local result = if session.handle
+		then self.deps.submitText(player, value, MAX_LENGTH, function(text: string)
+			return self.deps.save(player, text)
+		end)
+		else filterAndSave(self.deps, player, value)
 	if self.allowedAt[player.UserId] then
 		self.allowedAt[player.UserId] = self.deps.now() + INTERVAL_SECONDS
 	end
