@@ -48,6 +48,13 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if route == "POST /api/posts" and body then
 		return { ok = true, data = createPost(userId, body) }
 	end
+	if route == "GET /api/posts" then
+		local example = { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록", topicId = 7 }
+		return { ok = true, data = { posts = { createPost(EXAMPLE_USER_ID, example) } } }
+	end
+	if route == "GET /api/topics/today" then
+		return { ok = true, data = { topic = { id = 7, title = "초록색 코디" } } }
+	end
 	if
 		string.match(route, "^DELETE /api/posts/%d+$")
 		or string.match(route, "^PUT /api/users/%d+/follow$")
