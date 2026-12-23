@@ -1,12 +1,19 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +27,7 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -37,6 +45,9 @@ class BlockApiTests {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private TransactionTemplate transaction;
 
 	@Value("${SERVER_SECRET}")
 	private String serverSecret;
@@ -109,6 +120,67 @@ class BlockApiTests {
 		expectHidden(unblock(TARGET_ID), List.of());
 	}
 
+	@Test
+	void leavesNoFollowWhenBlockedAndFollowedAtSameTime() throws Exception {
+		insertUser(USER_ID, "ACTIVE");
+		insertUser(TARGET_ID, "ACTIVE");
+		CyclicBarrier start = new CyclicBarrier(2);
+
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			for (int round = 0; round < 100; round++) {
+				jdbc.update("DELETE FROM user_blocks");
+				Future<Integer> block = executor.submit(() -> {
+					start.await(10, TimeUnit.SECONDS);
+					return blockStatus(USER_ID, TARGET_ID);
+				});
+				Future<Integer> follow = executor.submit(() -> {
+					start.await(10, TimeUnit.SECONDS);
+					return statusOf(put("/api/users/{id}/follow", USER_ID), TARGET_ID);
+				});
+
+				assertThat(block.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+				assertThat(follow.get(10, TimeUnit.SECONDS)).isIn(200, 404);
+				assertThat(findBlocks()).containsExactly(USER_ID + ">" + TARGET_ID);
+				assertThat(jdbc.queryForObject("SELECT count(*) FROM follows", Long.class)).isZero();
+			}
+		}
+	}
+
+	@Test
+	void savesBothBlocksWhenUsersBlockEachOtherAtSameTime() throws Exception {
+		insertUser(USER_ID, "ACTIVE");
+		insertUser(TARGET_ID, "ACTIVE");
+
+		try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+			List<Future<Integer>> responses = transaction.execute(tx -> {
+				jdbc.queryForList("SELECT 1 FROM users WHERE roblox_user_id = ? FOR NO KEY UPDATE", USER_ID);
+				Future<Integer> first = executor.submit(() -> blockStatus(USER_ID, TARGET_ID));
+				awaitWaitingLocks(1);
+				Future<Integer> second = executor.submit(() -> blockStatus(TARGET_ID, USER_ID));
+				awaitWaitingLocks(2);
+				return List.of(first, second);
+			});
+
+			assertThat(responses.get(0).get(10, TimeUnit.SECONDS)).isEqualTo(200);
+			assertThat(responses.get(1).get(10, TimeUnit.SECONDS)).isEqualTo(200);
+		}
+		assertThat(findBlocks()).containsExactlyInAnyOrder(USER_ID + ">" + TARGET_ID, TARGET_ID + ">" + USER_ID);
+	}
+
+	private void awaitWaitingLocks(long expected) {
+		await().atMost(Duration.ofSeconds(10))
+			.until(() -> jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Long.class),
+					count -> count == expected);
+	}
+
+	private int blockStatus(long userId, long targetId) throws Exception {
+		return statusOf(put("/api/users/{id}/block", targetId), userId);
+	}
+
+	private int statusOf(MockHttpServletRequestBuilder request, long userId) throws Exception {
+		return request(request, userId).andReturn().getResponse().getStatus();
+	}
+
 	private void expectHidden(ResultActions result, List<Long> userIds) throws Exception {
 		result.andExpect(status().isOk())
 			.andExpect(content().json("{\"hiddenUserIds\": %s}".formatted(userIds), JsonCompareMode.STRICT));
@@ -128,7 +200,11 @@ class BlockApiTests {
 	}
 
 	private ResultActions request(MockHttpServletRequestBuilder request) throws Exception {
-		return mvc.perform(request.header("X-Server-Secret", serverSecret).header("X-Roblox-User-Id", USER_ID));
+		return request(request, USER_ID);
+	}
+
+	private ResultActions request(MockHttpServletRequestBuilder request, long userId) throws Exception {
+		return mvc.perform(request.header("X-Server-Secret", serverSecret).header("X-Roblox-User-Id", userId));
 	}
 
 	private void insertUser(long id, String status) {

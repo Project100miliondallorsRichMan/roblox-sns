@@ -2,18 +2,24 @@ package com.robloxsns;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class FollowService {
 
 	private final FollowRepository follows;
 
-	FollowService(FollowRepository follows) {
+	private final BlockRepository blocks;
+
+	FollowService(FollowRepository follows, BlockRepository blocks) {
 		this.follows = follows;
+		this.blocks = blocks;
 	}
 
+	@Transactional
 	void follow(long followerId, long followingId) {
 		checkRequest(followerId, followingId);
+		blocks.lockUsers(followerId, followingId);
 		if (!follows.existsWithoutBlock(followerId, followingId)) {
 			throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND");
 		}
