@@ -5,6 +5,10 @@ local function toHex(color: Color3): string
 	return color:ToHex():upper()
 end
 
+local function toArray(vector: Vector3): { number }
+	return { vector.X, vector.Y, vector.Z }
+end
+
 function Outfit.fromDescription(description: HumanoidDescription): { [string]: any }
 	local accessories = {}
 	for _, accessory in description:GetAccessories(true) :: { any } do
@@ -13,8 +17,20 @@ function Outfit.fromDescription(description: HumanoidDescription): { [string]: a
 			type = accessory.AccessoryType.Name,
 			isLayered = accessory.IsLayered,
 			order = accessory.Order,
-			puffiness = accessory.Puffiness,
+			position = toArray(accessory.Position),
+			rotation = toArray(accessory.Rotation),
+			scale = toArray(accessory.Scale),
 		})
+	end
+	local makeup = {}
+	for _, child in description:GetChildren() :: { any } do
+		if child.ClassName == "MakeupDescription" then
+			table.insert(makeup, {
+				assetId = child.AssetId,
+				type = child.MakeupType.Name,
+				order = child.Order,
+			})
+		end
 	end
 	return {
 		scales = {
@@ -48,6 +64,7 @@ function Outfit.fromDescription(description: HumanoidDescription): { [string]: a
 			GraphicTShirt = description.GraphicTShirt,
 		},
 		accessories = accessories,
+		makeup = makeup,
 	}
 end
 

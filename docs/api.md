@@ -126,9 +126,15 @@
   "bodyParts": { "Head": 0, "Face": 0, "Torso": 0, "LeftArm": 0, "RightArm": 0, "LeftLeg": 0, "RightLeg": 0 },
   "colors": { "HeadColor": "F5CD30", "TorsoColor": "F5CD30", "LeftArmColor": "F5CD30", "RightArmColor": "F5CD30", "LeftLegColor": "F5CD30", "RightLegColor": "F5CD30" },
   "clothes": { "Shirt": 0, "Pants": 0, "GraphicTShirt": 0 },
-  "accessories": [{ "assetId": 1, "type": "Hat", "isLayered": false, "order": null, "puffiness": null }]
+  "accessories": [
+    { "assetId": 1, "type": "Hat", "isLayered": false, "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] },
+    { "assetId": 2, "type": "Jacket", "isLayered": true, "order": 1, "position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1] }
+  ],
+  "makeup": [{ "assetId": 3, "type": "Lip", "order": 1 }]
 }
 ```
+
+`position`, `rotation`, `scale`은 `[x, y, z]` 배열입니다. 액세서리의 `order`는 겹쳐 입는 옷(`isLayered`가 `true`)에만 있습니다. 메이크업이 없으면 `makeup`은 빈 배열입니다.
 
 ### 조회 API
 
