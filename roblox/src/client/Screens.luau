@@ -1,11 +1,11 @@
 --!strict
 
-local NAMES = { "Compose", "Profile", "ProfileEdit", "UserList" }
-
-local Screens = {}
+local Screens = {
+	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList" },
+}
 
 function Screens.show(app: Instance, name: string): ()
-	for _, screenName in NAMES do
+	for _, screenName in Screens.NAMES do
 		local screen = app:FindFirstChild(screenName) :: GuiObject?
 		if screen then
 			screen.Visible = screenName == name
