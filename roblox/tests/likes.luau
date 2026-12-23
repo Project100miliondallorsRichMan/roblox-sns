@@ -18,12 +18,19 @@ local function setup()
 		get = function(userId)
 			return if state.unregistered[userId] then nil else { hiddenUserIds = {} }
 		end,
-		request = function(method, path, userId, body, canWait)
-			if path == "/api/likes/status" then
-				assert(method == "POST" and userId == 0 and canWait == true)
-				table.insert(state.statusRequests, body.items)
-				return state.respondStatus()
+		findLiked = function(userId, posts)
+			local items = {}
+			for _, post in posts do
+				table.insert(items, { userId = userId, postId = post.id })
 			end
+			table.insert(state.statusRequests, items)
+			local likedByPost = {}
+			for _, like in state.respondStatus().data.liked do
+				likedByPost[like.postId] = true
+			end
+			return likedByPost
+		end,
+		request = function(method, path, userId, body)
 			assert(method == "POST" and path == "/api/likes/batch" and userId == 0)
 			table.insert(state.requests, body.likes)
 			return state.respond()

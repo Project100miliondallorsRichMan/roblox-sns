@@ -119,9 +119,9 @@ tests["좋아요 조회에 실패해도 프로필은 성공하고 liked는 false
 			get = function()
 				return state.session
 			end,
-			request = function()
+			findLiked = function()
 				calls += 1
-				return respond()
+				return respond().data.liked
 			end,
 			wait = function() end,
 		})

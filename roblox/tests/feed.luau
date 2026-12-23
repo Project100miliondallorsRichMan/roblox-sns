@@ -35,6 +35,11 @@ local function setup()
 				state.now += seconds
 			end
 		end,
+		markLiked = function(userId, posts)
+			for _, post in posts do
+				post.liked = userId == 8
+			end
+		end,
 	})
 	return state
 end
@@ -48,13 +53,13 @@ local function start(action)
 	return running
 end
 
-local function expectPosts(result, ids)
+local function expectPosts(result, ids, liked)
 	assert(result.ok, result.code)
 	assert(result.data.nextCursor == 92, `다음 위치 {result.data.nextCursor}`)
 	assert(#result.data.posts == #ids, `글 {#result.data.posts}개`)
 	for index, id in ids do
 		assert(result.data.posts[index].id == id, `{index}번째 글 {result.data.posts[index].id}`)
-		assert(result.data.posts[index].liked == false)
+		assert(result.data.posts[index].liked == (liked == true))
 	end
 end
 
@@ -106,7 +111,7 @@ tests["차단한 유저의 글만 빼고 다음 위치와 다른 유저의 결�
 	local state = setup()
 	state.sessions[7].hiddenUserIds = { 50 }
 	expectPosts(state.feed:page(PLAYER, { tab = "ALL" }), { 92 })
-	expectPosts(state.feed:page(OTHER_PLAYER, { tab = "ALL" }), { 101, 92 })
+	expectPosts(state.feed:page(OTHER_PLAYER, { tab = "ALL" }), { 101, 92 }, true)
 	state.sessions[7].hiddenUserIds = { 50, 7 }
 	expectPosts(state.feed:page(PLAYER, { tab = "ALL" }), {})
 	expectPosts(state.feed:page(PLAYER, { tab = "FOLLOWING" }), {})
@@ -179,7 +184,7 @@ tests["새 조회는 유저마다 2초 간격을 지키고 실패는 2초 동안
 		assert(#failing.paths == 1)
 		failing.respond = succeed
 		failing.now = 102
-		expectPosts(failing.feed:page(OTHER_PLAYER, { tab = "ALL" }), { 101, 92 })
+		expectPosts(failing.feed:page(OTHER_PLAYER, { tab = "ALL" }), { 101, 92 }, true)
 	end
 end
 

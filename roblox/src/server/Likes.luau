@@ -11,7 +11,8 @@ type Session = { handle: string?, hiddenUserIds: { number } }
 type Like = { userId: number, postId: number, liked: boolean }
 type Deps = {
 	get: (number) -> Session?,
-	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
+	request: (string, string, number, { [string]: any }?) -> Result,
+	findLiked: (number, { any }) -> { [number]: boolean },
 	wait: (number) -> (),
 }
 
@@ -62,21 +63,6 @@ local function removeSent(pending: { [number]: { [number]: boolean } }, batch: {
 	end
 end
 
-local function fetchLiked(deps: Deps, userId: number, posts: { any }): { [number]: boolean }
-	local items = {}
-	for _, post in posts do
-		table.insert(items, { userId = userId, postId = post.id })
-	end
-	local result = deps.request("POST", "/api/likes/status", 0, { items = items }, true)
-	local likedByPost = {}
-	if result.ok then
-		for _, like in result.data.liked do
-			likedByPost[like.postId] = true
-		end
-	end
-	return likedByPost
-end
-
 function Likes.new(deps: Deps)
 	return setmetatable({ deps = deps, pending = {}, marking = {}, flushing = false }, Likes)
 end
@@ -106,7 +92,7 @@ function Likes.mark(self: any, userId: number, posts: { any })
 	end
 	local latest = table.clone(self.pending[userId] or {})
 	self.marking[latest] = userId
-	local succeeded, fetched = pcall(fetchLiked, self.deps, userId, posts)
+	local succeeded, fetched = pcall(self.deps.findLiked, userId, posts)
 	self.marking[latest] = nil
 	if not succeeded then
 		warn(`좋아요 조회 실패: {fetched}`)
