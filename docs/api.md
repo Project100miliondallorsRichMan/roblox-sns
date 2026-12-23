@@ -2,7 +2,9 @@
 
 화면, 로블록스 서버, 백엔드가 주고받는 형식입니다. 바꿀 때는 이 형식을 쓰는 다른 기능 담당자 한 명이 확인합니다.
 
-현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계(차단, 신고, 알림, 새 글 확인, 관리자 API, 데이터 삭제 웹훅), 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
+현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
+
+3단계의 신고, 알림, 새 글 배지, 데이터 삭제 웹훅도 포함합니다.
 
 ## 백엔드 API
 
@@ -199,26 +201,16 @@
 - 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
 - 없는 유저나 차단 관계인 유저의 팔로우 목록을 조회하면 `NOT_FOUND`를 보냅니다.
 
-### 차단, 신고, 알림, 새 글 확인
+### 신고와 알림
 
 | API | 요청 | 응답 `200` |
 |---|---|---|
-| `PUT /api/users/{id}/block` | 없음 | `{ "hiddenUserIds": [123, 456] }` |
-| `DELETE /api/users/{id}/block` | 없음 | `{ "hiddenUserIds": [456] }` |
 | `POST /api/reports` | `{ "targetType": "POST", "targetId": 101, "reason": "SPAM" }` | `{}` |
 | `GET /api/notifications` | 쿼리 `cursor`, `limit`(기본 20) | 아래 알림 목록 |
 | `POST /api/notifications/read` | `{ "lastId": 88 }` | `{}` |
-| `GET /api/posts/latest-id` | 쿼리 `tab=ALL` | `{ "latestId": 101 }`, 글이 없으면 `{ "latestId": null }` |
 
 - 오류가 겹치면 `INVALID_REQUEST` → `USER_NOT_FOUND` → `NOT_FOUND` → `ALREADY_REPORTED` 순서로 먼저 해당하는 하나만 보냅니다.
-- 정지된 유저도 차단, 신고, 알림 조회와 읽음 처리는 할 수 있습니다.
-
-차단
-
-- 차단하면 양쪽의 팔로우를 모두 해제합니다. 차단을 해제해도 팔로우는 되돌리지 않습니다.
-- 차단과 해제는 같은 요청을 다시 보내도 결과가 같습니다. 차단하지 않은 유저를 해제해도 `200`을 보냅니다.
-- 자기 자신은 `INVALID_REQUEST`, 등록되지 않은 유저를 차단하면 `NOT_FOUND`입니다. 상대가 나를 차단했어도 차단할 수 있습니다.
-- `hiddenUserIds`는 처리한 뒤의 전체 목록이고 뜻은 `POST /api/users/sync`와 같습니다. 상대도 나를 차단했으면 내가 해제한 뒤에도 목록에 남습니다. **로블록스 서버에만 보관하고 클라이언트에 보내지 않습니다.**
+- 정지된 유저도 신고, 알림 조회와 읽음 처리는 할 수 있습니다.
 
 신고
 
@@ -237,6 +229,7 @@
 - 같은 대상을 다시 신고하면 새로 저장하지 않고 `ALREADY_REPORTED`를 보냅니다. 관리자가 이미 처리한 신고도 같습니다.
 - 대상이 없거나 숨김 상태이면 `NOT_FOUND`, 자기 자신이나 자기 글을 신고하면 `INVALID_REQUEST`입니다.
 - 서로 다른 유저 5명의 `OPEN` 신고가 쌓인 게시물과 댓글은 자동으로 숨깁니다. 유저 신고는 자동 제재하지 않습니다.
+- 댓글의 숨김과 숨김 해제는 게시물의 `comment_count`를 바꾸지 않습니다. 숨김 여부와 관계없이 댓글을 삭제할 때만 줄입니다.
 
 알림
 
@@ -256,11 +249,6 @@
 - 같은 유저가 같은 글에 누른 좋아요와 같은 유저의 팔로우는 취소했다가 다시 해도 알림을 한 번만 만듭니다.
 - 게시물을 삭제하면 그 글의 알림도 지웁니다.
 - `POST /api/notifications/read`는 내 알림 중 `id`가 `lastId` 이하인 것을 모두 읽음으로 바꿉니다. 같은 요청을 다시 보내도 결과가 같습니다.
-
-새 글 확인
-
-- `latestId`는 숨김 글을 뺀 가장 최신 글의 ID입니다. 모든 유저에게 같은 결과를 보내며 `X-Roblox-User-Id`를 사용하지 않습니다.
-- `tab`은 `ALL`만 받고, 다른 값은 `INVALID_REQUEST`입니다.
 
 ## 데이터 삭제 웹훅
 
@@ -357,7 +345,7 @@
 ```
 
 - `targetType`: `POST`, `COMMENT`, `USER`
-- `reason`: 값은 [신고 API의 `reason`](#차단-신고-알림-새-글-확인)과 같습니다.
+- `reason`: 값은 [신고 API의 `reason`](#신고와-알림)과 같습니다.
 - `status`: `OPEN`, `ACCEPTED`, `DISMISSED`. `PATCH`로는 `ACCEPTED`와 `DISMISSED`만 보냅니다.
 - `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
 - `createdAt`: 초 단위 Unix 시각입니다.
@@ -386,12 +374,12 @@
 | `GetProfile` | `handle: string, cursor: number?` | `{ ok = true, profile }` |
 | `SetFollow` | `userId: number, following: boolean` | `{ ok = true }` |
 | `BlockUser` | `userId: number, blocked: boolean` | `{ ok = true }` |
-| `Report` | `{ targetType, targetId, reason }` | `{ ok = true }` |
-| `GetNotifications` | `cursor: number?` | `{ ok = true, notifications, nextCursor }` |
-| `ReadNotifications` | `lastId: number` | `{ ok = true }` |
 | `SearchUsers` (2차 출시) | `query: string` | `{ ok = true, users }` |
 | `GetFollowers` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
 | `GetFollowing` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
+| `Report` | `{ targetType, targetId, reason }` | `{ ok = true }` |
+| `GetNotifications` | `cursor: number?` | `{ ok = true, notifications, nextCursor }` |
+| `ReadNotifications` | `lastId: number` | `{ ok = true }` |
 
 실패하면 모든 함수가 아래처럼 응답합니다.
 
@@ -413,9 +401,9 @@
 
 ### 차단, 신고, 알림, 새 글 배지
 
-- `BlockUser`는 `blocked`가 `true`이면 차단, `false`이면 해제합니다. 로블록스 서버는 응답의 `hiddenUserIds`로 저장한 목록을 바로 바꾸고 화면에는 `{ ok = true }`만 보냅니다. **`hiddenUserIds`와 차단 목록은 클라이언트에 보내지 않습니다.**
+- `BlockUser`는 `blocked`가 `true`이면 차단, `false`이면 해제합니다. 화면에는 `{ ok = true }`만 보냅니다. **`hiddenUserIds`와 차단 목록은 클라이언트에 보내지 않습니다.**
 - 상대가 `hiddenUserIds`에 있어도 `BlockUser`를 거부하지 않고 백엔드를 호출합니다. 거부하면 해제할 수 없고, 상대가 나를 차단했다는 사실이 드러납니다.
-- 상대가 같은 게임 서버에 있으면 `POST /api/users/sync`를 다시 호출해 상대의 `hiddenUserIds`도 갱신합니다. 다른 서버에 있으면 다음 접속 때 갱신됩니다.
+- 응답의 `hiddenUserIds`에 상대가 있으면 같은 게임 서버에 있는 두 유저의 저장 목록에 서로를 추가하고, 없으면 서로를 뺍니다. 상대가 다른 서버에 있으면 상대의 목록은 다음 접속 때 갱신됩니다.
 - 화면은 차단에 성공하면 이미 불러온 상대의 글과 댓글을 지웁니다.
 - `canShareContent`가 `false`인 유저도 `BlockUser`, `Report`, `GetNotifications`, `ReadNotifications`를 쓸 수 있습니다.
 - 요청 한도에 가까워지면 `GetNotifications`와 새 글 확인은 늦추고, `BlockUser`와 `Report`는 늦추지 않고 보냅니다.
