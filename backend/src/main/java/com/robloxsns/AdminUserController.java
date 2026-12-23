@@ -18,7 +18,8 @@ class AdminUserController {
 
 	@GetMapping("/admin/users/{handle}")
 	AdminUserResponse find(@PathVariable String handle) {
-		return users.findByHandle(handle).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND"));
+		return users.findByHandleOrUsername(handle)
+			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND"));
 	}
 
 	@PatchMapping("/admin/users/{id}")
