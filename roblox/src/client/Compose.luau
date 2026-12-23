@@ -6,6 +6,8 @@ local Screens = require(script.Parent.Screens)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 
+type Topic = { id: number, title: string }
+
 local Compose = {}
 
 local function invoke(remotes: Folder, name: string, ...: any): any
@@ -17,10 +19,10 @@ local function invoke(remotes: Folder, name: string, ...: any): any
 	return if succeeded then response else { ok = false, code = "SERVER_ERROR" }
 end
 
-function Compose.start(app: ScreenGui, remotes: Folder): ()
+function Compose.start(app: ScreenGui, remotes: Folder): { open: (topic: Topic?) -> () }?
 	local compose = app:FindFirstChild("Compose") :: Frame?
 	if not compose then
-		return
+		return nil
 	end
 	local closeButton = compose:FindFirstChild("CloseButton") :: GuiButton
 	local outfitTab = compose:FindFirstChild("OutfitTab") :: TextButton
@@ -31,6 +33,7 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 	local restrictedLabel = compose:FindFirstChild("RestrictedLabel") :: TextLabel
 	local errorLabel = compose:FindFirstChild("ErrorLabel") :: TextLabel
 	local submitButton = compose:FindFirstChild("SubmitButton") :: TextButton
+	local topicButton = compose:FindFirstChild("TopicButton") :: TextButton?
 
 	local defaultCardColor = card.BackgroundColor3
 	local submitText = submitButton.Text
@@ -40,6 +43,10 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 	local checking = false
 	local saving = false
 	local failedWhileHidden = false
+	local topic: Topic? = nil
+	local joined = false
+	local topicRequest: {}? = nil
+	local loadingTopic = false
 
 	local function render()
 		local restricted = canShareContent == false
@@ -59,14 +66,47 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 		captionInput.TextEditable = not saving
 		submitButton.Interactable = canShareContent == true and not saving
 		submitButton.Text = if saving then "저장 중..." else submitText
+		if topicButton then
+			topicButton.Visible = not restricted and topic ~= nil
+			topicButton.Interactable = not saving
+			topicButton.Text = if topic then `{if joined then "참여 중" else "참여하기"} · 오늘의 주제: {topic.title}` else ""
+		end
 	end
 
-	local function open()
-		if compose.Visible then
+	local function loadTopic()
+		if loadingTopic then
+			return
+		end
+		loadingTopic = true
+		while topicRequest do
+			local request = topicRequest
+			local response = invoke(remotes, "GetTopic")
+			if request == topicRequest then
+				topicRequest = nil
+				topic = if response.ok then response.topic else nil
+				render()
+			end
+		end
+		loadingTopic = false
+	end
+
+	local function open(selectedTopic: Topic?)
+		local wasVisible = compose.Visible
+		if wasVisible and not selectedTopic then
 			return
 		end
 		Screens.show(app, "Compose")
-		if checking or saving then
+		if saving then
+			return
+		end
+		if selectedTopic or not (failedWhileHidden and joined) then
+			topic = selectedTopic
+			joined = selectedTopic ~= nil
+			topicRequest = if selectedTopic or not topicButton then nil else {}
+			task.spawn(loadTopic)
+		end
+		if wasVisible or checking then
+			render()
 			return
 		end
 		checking = true
@@ -90,7 +130,7 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 		if saving or not canShareContent then
 			return
 		end
-		local payload, code = PostForm.build(postType, bgPreset, captionInput.Text, nil)
+		local payload, code = PostForm.build(postType, bgPreset, captionInput.Text, if joined and topic then topic.id else nil)
 		if not payload then
 			errorLabel.Text = Errors.messageFor(code :: string)
 			return
@@ -102,6 +142,8 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 		saving = false
 		if response.ok then
 			captionInput.Text = ""
+			topic = nil
+			joined = false
 			bgPreset = nil
 			card.BackgroundColor3 = defaultCardColor
 			compose.Visible = false
@@ -130,7 +172,9 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 	end
 	for _, button in app:GetDescendants() do
 		if button.Name == "ComposeButton" and button:IsA("GuiButton") then
-			button.Activated:Connect(open)
+			button.Activated:Connect(function()
+				open()
+			end)
 		end
 	end
 	closeButton.Activated:Connect(function()
@@ -143,6 +187,16 @@ function Compose.start(app: ScreenGui, remotes: Folder): ()
 		selectTab("TEXT_CARD")
 	end)
 	submitButton.Activated:Connect(submit)
+	if topicButton then
+		topicButton.Activated:Connect(function()
+			if saving or not topic then
+				return
+			end
+			joined = not joined
+			render()
+		end)
+	end
+	return { open = open }
 end
 
 return Compose
