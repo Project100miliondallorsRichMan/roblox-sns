@@ -37,6 +37,8 @@ class PostListTests {
 
 	private static final String FEED = "/api/posts?tab=FOLLOWING&";
 
+	private static final String ALL = "/api/posts?tab=ALL&";
+
 	@Autowired
 	private MockMvc mvc;
 
@@ -161,6 +163,75 @@ class PostListTests {
 				.andExpect(content().json("""
 						{"posts": [{"type": "OUTFIT", "outfit": %s, "bgPreset": null, "caption": null, "topicId": null}]}
 						""".formatted(outfit)));
+		}
+	}
+
+	@Test
+	void readsVisiblePostsOfEveryUserOnceInAllFeed() throws Exception {
+		long first = insertPost(AUTHOR, false);
+		long second = insertPost(OTHER, false);
+		insertPost(AUTHOR, true);
+		long third = insertPost(STRANGER, false);
+		long fourth = insertPost(VIEWER, false);
+
+		expectPage(list(VIEWER, ALL + "limit=2"), List.of(fourth, third), third);
+		expectPage(list(VIEWER, ALL + "limit=2&cursor=" + third), List.of(second, first), null);
+	}
+
+	@Test
+	void continuesAllFeedAfterNewPostArrives() throws Exception {
+		long first = insertPost(AUTHOR, false);
+		long second = insertPost(AUTHOR, false);
+		long third = insertPost(AUTHOR, false);
+		expectPage(list(VIEWER, ALL + "limit=2"), List.of(third, second), second);
+
+		insertPost(OTHER, false);
+
+		expectPage(list(VIEWER, ALL + "limit=2&cursor=" + second), List.of(first), null);
+	}
+
+	@Test
+	void returnsSameAllFeedToEveryViewer() throws Exception {
+		long post = insertPost(AUTHOR, false);
+		block(VIEWER, AUTHOR);
+		block(AUTHOR, OTHER);
+		String expected = """
+				{"posts": [{"id": %d, "authorId": %d, "authorHandle": "minsu_.01", "type": "TEXT_CARD",
+				"outfit": null, "bgPreset": "MINT", "caption": "글", "topicId": 7, "likeCount": 3, "commentCount": 2,
+				"createdAt": 1766448000}], "nextCursor": null}""".formatted(post, AUTHOR);
+
+		for (long viewer : List.of(VIEWER, OTHER, STRANGER)) {
+			list(viewer, ALL).andExpect(status().isOk())
+				.andExpect(content().json(expected, JsonCompareMode.STRICT));
+		}
+	}
+
+	@Test
+	void returnsOnlyPostsOfRequestedTopic() throws Exception {
+		long first = insertPost(AUTHOR, false);
+		long second = insertPost(OTHER, false);
+		insertPost(AUTHOR, true);
+		long otherTopic = insertPost(AUTHOR, false);
+		long withoutTopic = insertPost(AUTHOR, false);
+		long third = insertPost(AUTHOR, false);
+		jdbc.update("UPDATE posts SET topic_id = 8 WHERE id = ?", otherTopic);
+		jdbc.update("UPDATE posts SET topic_id = NULL WHERE id = ?", withoutTopic);
+
+		expectPage(list(VIEWER, ALL + "topicId=7&limit=2"), List.of(third, second), second);
+		expectPage(list(VIEWER, ALL + "topicId=7&limit=2&cursor=" + second), List.of(first), null);
+		expectPage(list(VIEWER, ALL + "topicId=999"), List.of(), null);
+	}
+
+	@Test
+	void usesDefaultLimitAndRejectsInvalidParametersInAllFeed() throws Exception {
+		for (int i = 0; i < 11; i++) {
+			insertPost(AUTHOR, false);
+		}
+
+		list(VIEWER, ALL).andExpect(jsonPath("$.posts.length()").value(10));
+		list(VIEWER, ALL + "limit=50").andExpect(jsonPath("$.posts.length()").value(11));
+		for (String invalid : List.of("limit=0", "limit=51", "cursor=0", "cursor=-1", "topicId=abc")) {
+			expectError(list(VIEWER, ALL + invalid), 400, "INVALID_REQUEST");
 		}
 	}
 
