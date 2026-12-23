@@ -49,13 +49,16 @@ tests["피드와 오늘의 주제는 약속한 형식의 예시를 돌려준다"
 	expectFields(expectData("GET", "/api/topics/today").topic, { id = 7, title = "초록색 코디" })
 end
 
-tests["댓글 조회는 다른 유저의 예시를 돌려준다"] = function()
+tests["댓글 조회는 다른 유저의 예시를, 작성은 보낸 글과 요청 유저를 돌려준다"] = function()
 	local data = expectData("GET", "/api/posts/101/comments?cursor=60")
 	assert(#data.comments == 1 and data.nextCursor == nil)
 	assert(data.comments[1].authorId ~= USER_ID)
-	local comment = data.comments[1]
-	assert(type(comment.id) == "number" and type(comment.createdAt) == "number")
-	assert(type(comment.authorHandle) == "string" and type(comment.content) == "string")
+	local created = expectData("POST", "/api/posts/101/comments", { content = "멋져요" })
+	expectFields(created, { authorId = USER_ID, content = "멋져요" })
+	for _, comment in { data.comments[1], created } do
+		assert(type(comment.id) == "number" and type(comment.createdAt) == "number")
+		assert(type(comment.authorHandle) == "string" and type(comment.content) == "string")
+	end
 end
 
 tests["프로필은 경로의 핸들과 형식의 모든 필드를 가진다"] = function()
@@ -86,6 +89,7 @@ end
 tests["삭제와 팔로우와 좋아요 전송만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },
+		{ "DELETE", "/api/comments/55" },
 		{ "PUT", "/api/users/123/follow" },
 		{ "DELETE", "/api/users/123/follow" },
 		{ "POST", "/api/likes/batch" },
@@ -95,7 +99,7 @@ tests["삭제와 팔로우와 좋아요 전송만 빈 값으로 성공하고 모
 	for _, request in {
 		{ "GET", "/api/unknown" },
 		{ "GET", "/api/users/sync/follow" },
-		{ "POST", "/api/posts/101/comments" },
+		{ "POST", "/api/posts/abc/comments" },
 		{ "POST", "/api/users/123/follow" },
 		{ "DELETE", "/api/posts/abc" },
 	} do

@@ -66,12 +66,16 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if string.match(route, "^GET /api/posts/%d+/comments$") then
 		return { ok = true, data = { comments = { createComment(EXAMPLE_USER_ID, "예뻐요") } } }
 	end
+	if string.match(route, "^POST /api/posts/%d+/comments$") and body then
+		return { ok = true, data = createComment(userId, body.content) }
+	end
 	if route == "GET /api/topics/today" then
 		return { ok = true, data = { topic = { id = 7, title = "초록색 코디" } } }
 	end
 	if
 		route == "POST /api/likes/batch"
 		or string.match(route, "^DELETE /api/posts/%d+$")
+		or string.match(route, "^DELETE /api/comments/%d+$")
 		or string.match(route, "^PUT /api/users/%d+/follow$")
 		or string.match(route, "^DELETE /api/users/%d+/follow$")
 	then

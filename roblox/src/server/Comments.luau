@@ -1,6 +1,7 @@
 --!strict
 local Requests = require("./Requests")
 
+local MAX_CONTENT_LENGTH = 100
 local CACHE_SECONDS = 5
 local FAILURE_CACHE_SECONDS = 2
 local FETCH_INTERVAL_SECONDS = 1
@@ -11,6 +12,7 @@ type Session = { handle: string?, hiddenUserIds: { number } }
 type Entry = { result: Result?, expiresAt: number }
 type Deps = {
 	get: (number) -> Session?,
+	submitText: (Player, any, number, (string) -> Result) -> Result,
 	request: (string, string, number, { [string]: any }?, boolean?) -> Result,
 	now: () -> number,
 	wait: (number) -> (),
@@ -18,6 +20,10 @@ type Deps = {
 
 local Comments = {}
 Comments.__index = Comments
+
+local function pathFor(postId: number): string
+	return string.format("/api/posts/%d/comments", postId)
+end
 
 local function visibleComments(comments: { any }, hiddenUserIds: { number }): { any }
 	local visible = {}
@@ -73,8 +79,17 @@ local function takeTurn(self: any, userId: number): boolean
 	return true
 end
 
+local function clearPost(self: any, postId: number)
+	local prefix = pathFor(postId)
+	for path in self.entries do
+		if string.sub(path, 1, #prefix) == prefix then
+			self.entries[path] = nil
+		end
+	end
+end
+
 function Comments.new(deps: Deps)
-	return setmetatable({ deps = deps, entries = {}, allowedAt = {}, listing = {} }, Comments)
+	return setmetatable({ deps = deps, entries = {}, allowedAt = {}, listing = {}, creating = {}, deleting = {} }, Comments)
 end
 
 function Comments.list(self: any, player: Player, postId: any, cursor: any): Result
@@ -82,8 +97,7 @@ function Comments.list(self: any, player: Player, postId: any, cursor: any): Res
 	if not Requests.isId(postId) or not (cursor == nil or Requests.isId(cursor)) or not deps.get(userId) then
 		return { ok = false, code = "SERVER_ERROR" }
 	end
-	local path = string.format("/api/posts/%d/comments", postId)
-		.. if cursor then string.format("?cursor=%d", cursor) else ""
+	local path = pathFor(postId) .. if cursor then string.format("?cursor=%d", cursor) else ""
 	return Requests.runExclusive(self.listing, userId, function(): Result
 		if not isCached(self, path) and not takeTurn(self, userId) then
 			return { ok = false, code = "SERVER_ERROR" }
@@ -103,9 +117,42 @@ function Comments.list(self: any, player: Player, postId: any, cursor: any): Res
 	end)
 end
 
+function Comments.create(self: any, player: Player, postId: any, content: any): Result
+	local deps: Deps, userId = self.deps, player.UserId
+	local session = deps.get(userId)
+	if not Requests.isId(postId) or not session or not session.handle then
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	return Requests.runExclusive(self.creating, userId, function()
+		return deps.submitText(player, content, MAX_CONTENT_LENGTH, function(text: string): Result
+			local result = deps.request("POST", pathFor(postId), userId, { content = text })
+			if result.ok then
+				clearPost(self, postId)
+			end
+			return result
+		end)
+	end)
+end
+
+function Comments.delete(self: any, player: Player, commentId: any): Result
+	local deps: Deps, userId = self.deps, player.UserId
+	if not Requests.isId(commentId) or not deps.get(userId) then
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	return Requests.runExclusive(self.deleting, userId, function()
+		local result = deps.request("DELETE", string.format("/api/comments/%d", commentId), userId)
+		if result.ok then
+			self.entries = {}
+		end
+		return result
+	end)
+end
+
 function Comments.remove(self: any, userId: number)
 	self.allowedAt[userId] = nil
 	self.listing[userId] = nil
+	self.creating[userId] = nil
+	self.deleting[userId] = nil
 end
 
 return Comments
