@@ -51,7 +51,7 @@ class UserRepository {
 				SELECT handle, bio, status = 'SUSPENDED' AS suspended,
 				    handle_changed_at > now() - interval '30 days' AS change_limited,
 				    last_text_submitted_at > now() - interval '60 seconds' AS cooling_down
-				FROM users WHERE roblox_user_id = ? FOR UPDATE
+				FROM users WHERE roblox_user_id = ? FOR NO KEY UPDATE
 				""", (rs, row) -> new HandleState(rs.getString("handle"), rs.getString("bio"),
 				rs.getBoolean("suspended"), rs.getBoolean("change_limited"), rs.getBoolean("cooling_down")), userId)
 			.stream()
