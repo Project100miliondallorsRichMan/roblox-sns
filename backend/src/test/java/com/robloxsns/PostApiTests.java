@@ -1,7 +1,6 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,7 +24,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
@@ -172,8 +170,7 @@ class PostApiTests {
 		insertUser(USER_ID, "minsu_01", "ACTIVE");
 		jdbc.execute("ALTER TABLE posts ADD CONSTRAINT reject_all_posts CHECK (false)");
 		try {
-			assertThatThrownBy(() -> create(textCard("first")))
-				.hasCauseInstanceOf(DataIntegrityViolationException.class);
+			expectError(create(textCard("first")), 500, "SERVER_ERROR");
 		}
 		finally {
 			jdbc.execute("ALTER TABLE posts DROP CONSTRAINT reject_all_posts");
