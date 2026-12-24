@@ -6,6 +6,8 @@
 
 3단계의 신고, 알림, 새 글 배지, 데이터 삭제 웹훅도 포함합니다.
 
+`추천안`으로 표시한 꾸미기(2차 출시)는 아직 확정하거나 구현하지 않은 제안입니다.
+
 ## 백엔드 API
 
 로블록스 서버만 호출합니다. 요청과 응답 본문은 JSON입니다.
@@ -208,6 +210,37 @@
 - 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
 - 없는 유저나 차단 관계인 유저의 팔로우 목록을 조회하면 `NOT_FOUND`를 보냅니다.
 
+### 꾸미기 (2차 출시, 추천안)
+
+아직 확정하거나 구현하지 않은 제안입니다(#61). 아래 값은 2차 출시에 추가되며, 그 전까지는 위에 적은 형식이 그대로 맞습니다. 점수와 해금 목록은 [기획서의 추천안](sns_mvp.md#활동-포인트와-꾸미기-2차-출시-추천안)을 따릅니다.
+
+| API | 2차 출시에 추가되는 요청 | 응답 `200` |
+|---|---|---|
+| `GET /api/users/me/decorations` | 새 API, 보내는 값 없음 | 아래 꾸미기 목록 |
+| `PATCH /api/users/me/profile` | `{ "border": "SILVER" }` | 지금 응답에 `"border": "SILVER"` 추가 |
+| `POST /api/posts` | `TEXT_CARD`의 `bgPreset`에 `SUNSET`, `NIGHT` 허용 | `Post` |
+| `GET /api/users/{handle}` | 없음 | 지금 프로필에 `"border": "SILVER"` 추가 |
+
+```json
+{
+  "points": 51,
+  "decorations": [
+    { "type": "BACKGROUND", "name": "SUNSET", "requiredPoints": 50 },
+    { "type": "BORDER", "name": "SILVER", "requiredPoints": 100 },
+    { "type": "BACKGROUND", "name": "NIGHT", "requiredPoints": 200 },
+    { "type": "BORDER", "name": "GOLD", "requiredPoints": 300 }
+  ]
+}
+```
+
+- `decorations`는 점수와 관계없이 해금 목록 전체입니다. 화면은 `points`와 `requiredPoints`를 비교해 잠금을 표시합니다.
+- 백엔드는 글을 올리거나 테두리를 적용할 때 점수를 다시 검사합니다. 모자라면 `DECORATION_LOCKED`, 없는 이름이면 `INVALID_REQUEST`입니다. 이미 저장한 배경과 테두리는 다시 검사하지 않습니다.
+- `border`도 `handle`, `bio`와 함께 보내지 않습니다. 빈 문자열을 보내면 점수와 관계없이 테두리를 뺍니다. 테두리가 없으면 응답은 `null`입니다.
+- 테두리는 글이 아니므로 60초 쿨타임을 검사하지도 시작하지도 않습니다.
+- 테두리는 프로필에만 보여주고 `Post`에는 넣지 않습니다.
+- 정지된 유저는 조회만 할 수 있습니다.
+- 백엔드는 `DECORATION_LOCKED`를 `ACCOUNT_SUSPENDED` 다음, `TEXT_COOLDOWN` 앞에 검사합니다.
+
 ### 신고와 알림
 
 | API | 요청 | 응답 `200` |
@@ -388,6 +421,8 @@
 | `SearchUsers` (2차 출시) | `query: string` | `{ ok = true, users }` |
 | `GetFollowers` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
 | `GetFollowing` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
+| `GetDecorations` (2차 출시, 추천안) | 없음 | `{ ok = true, points, decorations }` |
+| `SetBorder` (2차 출시, 추천안) | `border: string` | `{ ok = true, border = "SILVER" }` |
 | `Report` | `{ targetType, targetId, reason }` | `{ ok = true }` |
 | `GetNotifications` | `cursor: number?` | `{ ok = true, notifications, nextCursor }` |
 | `ReadNotifications` | `lastId: number` | `{ ok = true }` |
@@ -407,6 +442,7 @@
 - 코디 정보는 로블록스 서버가 직접 읽습니다. `SetFollow`의 `userId`는 팔로우할 상대이며, 요청한 유저는 항상 `player.UserId`로 정합니다.
 - 로블록스 서버는 `hiddenUserIds`에 있는 유저의 글과 댓글을 빼고 보내며, 그 유저의 프로필은 `NOT_FOUND`로 응답합니다. 그래서 `posts`와 `comments`가 비어 있어도 다음 페이지가 있을 수 있습니다. 화면은 `nextCursor`로만 끝을 판단합니다.
 - `SearchUsers`, `GetFollowers`, `GetFollowing`은 같은 요청이 처리 중이면 그 결과를 함께 기다리고, 10초 안의 같은 요청에는 저장해 둔 결과를 보냅니다. 새 요청은 Remote마다 2초에 한 번만 처리하고, 더 빠르면 `SERVER_ERROR`를 보냅니다. 화면은 입력이 멈춘 뒤 검색합니다.
+- `GetDecorations`(추천안)도 `SearchUsers`와 같은 방식으로 저장하고 처리하며, 요청 한도에 가까워지면 늦춥니다. 방금 쓴 글의 점수는 최대 10초 늦게 보일 수 있습니다. 화면은 점수나 해금 상태를 보내지 않습니다.
 - `SetLike`의 성공은 저장 완료가 아니라 접수입니다. 로블록스 서버가 5초 단위로 모아 보냅니다.
 - `BlockUser`는 `blocked`가 `true`이면 차단, `false`이면 해제입니다. `hiddenUserIds`와 차단 목록은 클라이언트에 보내지 않습니다. 공유 콘텐츠가 제한된 유저도 차단할 수 있어야 하므로 이름을 `Set`으로 시작하지 않습니다.
 - 텍스트는 길이(`INVALID_TEXT`) → 쿨타임(`TEXT_COOLDOWN`) → 필터링(`TEXT_FILTERED`) 순서로 검사합니다. 필터링 결과가 원문과 다르면 `###`로 바꿔 저장하지 않고 거부합니다.
@@ -448,6 +484,7 @@
 | `INVALID_TEXT` | 글이 비었거나 길이 제한을 넘음 | 400 | O |
 | `NOT_FOUND` | 대상이 없거나 권한이 없음 | 404 | O |
 | `ACCOUNT_SUSPENDED` | 정지된 유저의 작성, 팔로우, 프로필 수정 | 403 | O |
+| `DECORATION_LOCKED` (2차 출시, 추천안) | 점수가 모자라 아직 쓸 수 없는 꾸미기 | 403 | O |
 | `CONTENT_SHARING_NOT_ALLOWED` | 공유 콘텐츠가 제한된 유저 | 없음, 로블록스 서버가 판단 | O |
 | `ALREADY_REPORTED` | 이미 신고한 대상 | 409 | O |
 | `INVALID_REQUEST` | 그 밖의 잘못된 값, 없는 경로(404), 틀린 메서드(405), 지원하지 않는 `Accept`(406)와 `Content-Type`(415) | 400, 404, 405, 406, 415 | X, `SERVER_ERROR`로 바꿔 전달 |
