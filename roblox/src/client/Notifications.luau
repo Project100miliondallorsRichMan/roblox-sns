@@ -68,11 +68,20 @@ function Notifications.start(app: ScreenGui, remotes: Folder, openProfile: ((han
 		changed = render,
 	})
 
+	local function showUnread(hasUnread: boolean)
+		for _, instance in app:GetDescendants() do
+			if instance.Name == "UnreadDot" and instance:IsA("Frame") then
+				instance.Visible = hasUnread
+			end
+		end
+	end
+
 	screen.Visible = false
 	list.Template.Visible = false
 	for _, button in app:GetDescendants() do
 		if button.Name == "NotificationButton" and button:IsA("GuiButton") then
 			button.Activated:Connect(function()
+				showUnread(false)
 				list.CanvasPosition = Vector2.zero
 				Screens.show(app, "Notifications")
 				state:open()
@@ -84,6 +93,12 @@ function Notifications.start(app: ScreenGui, remotes: Folder, openProfile: ((han
 	end)
 	list.MoreButton.Activated:Connect(function()
 		state:loadMore()
+	end)
+	task.spawn(function()
+		local unread = remotes:WaitForChild("UnreadNotifications", REMOTE_TIMEOUT_SECONDS) :: RemoteEvent?
+		if unread then
+			unread.OnClientEvent:Connect(showUnread)
+		end
 	end)
 end
 

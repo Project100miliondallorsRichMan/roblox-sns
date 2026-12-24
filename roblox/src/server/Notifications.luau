@@ -35,6 +35,28 @@ function Notifications.markRead(self: any, player: Player, lastId: any): Result
 	end)
 end
 
+function Notifications.checkUnread(self: any, userIds: { number }): { [number]: boolean }?
+	local deps: Deps = self.deps
+	local registered = {}
+	for _, userId in userIds do
+		if deps.get(userId) then
+			table.insert(registered, userId)
+		end
+	end
+	if #registered == 0 then
+		return nil
+	end
+	local result = deps.request("POST", "/api/notifications/unread", 0, { userIds = registered }, true)
+	if not result.ok then
+		return nil
+	end
+	local hasUnread = {}
+	for _, userId in registered do
+		hasUnread[userId] = table.find(result.data.userIds, userId) ~= nil
+	end
+	return hasUnread
+end
+
 function Notifications.remove(self: any, userId: number)
 	self.listing[userId] = nil
 	self.marking[userId] = nil

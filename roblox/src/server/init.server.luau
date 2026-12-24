@@ -332,6 +332,10 @@ local newPosts = Instance.new("RemoteEvent")
 newPosts.Name = "NewPosts"
 newPosts.Parent = remotes
 
+local unreadNotifications = Instance.new("RemoteEvent")
+unreadNotifications.Name = "UnreadNotifications"
+unreadNotifications.Parent = remotes
+
 for name, load in {
 	SearchUsers = userLists.search,
 	GetFollowers = userLists.followers,
@@ -347,6 +351,19 @@ for name, load in {
 	remote.Parent = remotes
 end
 remotes.Parent = ReplicatedStorage
+
+local function sendUnread()
+	local userIds = {}
+	for _, player in Players:GetPlayers() do
+		table.insert(userIds, player.UserId)
+	end
+	for userId, hasUnread in notifications:checkUnread(userIds) or {} do
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			unreadNotifications:FireClient(player, hasUnread)
+		end
+	end
+end
 
 local function onPlayerAdded(player: Player)
 	task.spawn(policies.ensure, policies, player)
@@ -380,6 +397,7 @@ task.spawn(function()
 		if latestId then
 			newPosts:FireAllClients(latestId)
 		end
+		sendUnread()
 		task.wait(LATEST_CHECK_SECONDS)
 	end
 end)

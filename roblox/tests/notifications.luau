@@ -15,6 +15,12 @@ local function setup()
 			if state.pauses then
 				coroutine.yield()
 			end
+			if state.fails then
+				return { ok = false, code = "SERVER_ERROR" }
+			end
+			if path == "/api/notifications/unread" then
+				return { ok = true, data = { userIds = { 8 } } }
+			end
 			return { ok = true, data = if method == "GET" then PAGE else {} }
 		end,
 	})
@@ -92,6 +98,26 @@ tests["같은 요청이 처리 중이면 거절하고 조회와 읽음 처리는
 	state.notifications:remove(PLAYER.UserId)
 	state.pauses = false
 	assert(state.notifications:list(PLAYER, nil).ok and state.notifications:markRead(PLAYER, 88).ok)
+end
+
+tests["등록된 유저만 모아 한 번에 묻고 유저마다 읽지 않은 알림이 있는지 알려 준다"] = function()
+	local state = setup()
+	state.sessions[8] = {}
+	local hasUnread = state.notifications:checkUnread({ 7, 8, 9 })
+	assert(hasUnread[7] == false and hasUnread[8] == true and hasUnread[9] == nil)
+
+	assert(#state.requests == 1)
+	local request = state.requests[1]
+	assert(request.method == "POST" and request.path == "/api/notifications/unread" and request.userId == 0)
+	assert(table.concat(request.body.userIds, " ") == "7 8" and request.canWait == true)
+end
+
+tests["등록된 유저가 없으면 묻지 않고 요청이 실패하면 아무것도 알리지 않는다"] = function()
+	local state = setup()
+	assert(state.notifications:checkUnread({}) == nil and state.notifications:checkUnread({ 9 }) == nil)
+	assert(#state.requests == 0)
+	state.fails = true
+	assert(state.notifications:checkUnread({ 7 }) == nil and #state.requests == 1)
 end
 
 for name, test in tests do

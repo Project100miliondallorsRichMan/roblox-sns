@@ -5,11 +5,11 @@ local REQUIRED_PATHS = {
 	Content = {
 		"Sidebar.SearchButton",
 		"Sidebar.ComposeButton",
-		"Sidebar.NotificationButton",
+		"Sidebar.NotificationButton.UnreadDot",
 		"Sidebar.ProfileButton",
 		"TabBar.SearchButton",
 		"TabBar.ComposeButton",
-		"TabBar.NotificationButton",
+		"TabBar.NotificationButton.UnreadDot",
 		"TabBar.ProfileButton",
 		"RightPanel.ProfileButton.Avatar",
 		"RightPanel.ProfileButton.HandleLabel",

@@ -83,6 +83,9 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if route == "GET /api/notifications" then
 		return { ok = true, data = { notifications = { createNotification() } } }
 	end
+	if route == "POST /api/notifications/unread" and body then
+		return { ok = true, data = { userIds = body.userIds } }
+	end
 	if string.match(route, "^GET /api/posts/%d+/comments$") then
 		return { ok = true, data = { comments = { createComment(EXAMPLE_USER_ID, "예뻐요") } } }
 	end
