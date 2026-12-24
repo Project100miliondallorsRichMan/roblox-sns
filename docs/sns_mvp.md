@@ -19,7 +19,7 @@
 | 영역 | 확정 기술 | 비고 및 설계 의도 |
 |---|---|---|
 | **클라이언트 UI** | Roblox Studio GUI | PC 와이드(3단) + 모바일 세로 고정 |
-| **코드 / 협업** | **Rojo** + VS Code + Git | UI는 Studio 배치, 스크립트만 Rojo로 Git 버전 관리 (`StarterGui` 분리 보존) |
+| **코드 / 협업** | **Rojo** + VS Code + Git | UI는 Studio에서 배치하고 `roblox/ui/<화면>.rbxm`으로 저장. 스크립트와 UI를 모두 Rojo로 Git 버전 관리 |
 | **백엔드** | **Spring Boot** REST API | 게임용 API, 관리자용 API, 데이터 삭제 웹훅 제공 |
 | **DB** | **PostgreSQL** (Amazon RDS) | 숨김 글을 뺀 부분 인덱스, `ON CONFLICT DO NOTHING`, `JSONB`, `pg_trgm` 활용 |
 | **배포** | **AWS** | 공개 HTTPS 주소 필요. RDS 자동 백업 활성화. 세부 구성과 월 예산은 미정 |
@@ -33,7 +33,7 @@
 3. **External Backend**: `X-Server-Secret` 및 `X-Roblox-User-Id` 헤더 검증 → 60초 쿨타임 재검증 → DB 쿼리 및 응답 반환
 
 ### 캐릭터 없는 UI 표시
-* `Players.CharacterAutoLoads`는 Studio의 `Players` 속성에서 `false`로 설정합니다. `LocalScript`에서 설정하지 않습니다.
+* `Players.CharacterAutoLoads`는 `roblox/default.project.json`에서 `false`로 설정합니다. `LocalScript`에서 설정하지 않습니다.
 * 캐릭터가 생성되지 않으면 `StarterGui`의 내용이 `PlayerGui`로 자동 복사되지 않습니다. `StarterPlayerScripts`의 클라이언트 스크립트가 직접 복제해야 하며, 그러지 않으면 빈 화면이 나옵니다.
 
 ### HTTP 요청 예산 (서버 최대 100명 기준)
@@ -53,15 +53,21 @@
 * 코드, Git, `ReplicatedStorage`에 비밀키를 넣지 않습니다.
 
 ### Rojo 프로젝트 설정 (`default.project.json`)
-> **주의:** `StarterGui`는 `project.json`에서 제외하여 Studio에서 작업한 UI가 동기화 시 삭제되지 않도록 보호합니다. 스크립트 폴더 내부에 UI 인스턴스를 중첩하지 않습니다.
+> **주의:** `StarterGui.App`은 `roblox/ui/`와 연결되어 있어, 동기화하면 Studio의 `App`이 저장소 내용으로 바뀝니다. Studio에서 고친 화면은 연결하기 전에 `roblox/ui/<화면>.rbxm`으로 저장합니다. 스크립트 폴더 내부에 UI 인스턴스를 중첩하지 않습니다.
 
-> **백업:** Studio UI는 Git에 저장되지 않습니다. UI 작업을 마칠 때마다, 그리고 배포 직전에 `.rbxl` 파일을 날짜가 들어간 이름으로 팀 공유 저장소에 저장합니다.
+> **백업:** UI는 화면마다 `roblox/ui/<화면>.rbxm`으로 Git에 저장합니다. 배포 직전에는 `.rbxl` 파일을 날짜가 들어간 이름으로 팀 공유 저장소에 저장합니다.
 
 ```json
 {
-  "name": "roblox-sns-mvp",
+  "name": "roblox-sns",
   "tree": {
     "$className": "DataModel",
+    "HttpService": {
+      "$properties": { "HttpEnabled": true }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
     "ServerScriptService": {
       "$ignoreUnknownInstances": true,
       "Server": { "$path": "src/server" }
@@ -75,6 +81,11 @@
         "$ignoreUnknownInstances": true,
         "Client": { "$path": "src/client" }
       }
+    },
+    "StarterGui": {
+      "$ignoreUnknownInstances": true,
+      "$properties": { "ScreenOrientation": "Portrait" },
+      "App": { "$path": "ui" }
     }
   }
 }

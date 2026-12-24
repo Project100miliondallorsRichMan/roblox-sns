@@ -1,0 +1,127 @@
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+
+local REQUIRED_PATHS = {
+	Content = {
+		"Sidebar.SearchButton",
+		"Sidebar.ComposeButton",
+		"Sidebar.ProfileButton",
+		"TabBar.SearchButton",
+		"TabBar.ComposeButton",
+		"TabBar.ProfileButton",
+		"RightPanel.ProfileButton.Avatar",
+		"RightPanel.ProfileButton.HandleLabel",
+		"RightPanel.ProfileButton.CountLabel",
+		"RightPanel.Topic.TitleButton",
+		"RightPanel.Topic.JoinButton",
+		"Feed.Topic.TitleButton",
+		"Feed.Topic.JoinButton",
+		"Feed.AllTab.Indicator",
+		"Feed.FollowingTab.Indicator",
+		"Feed.List.MoreButton",
+		"Feed.List.Template.Avatar",
+		"Feed.List.Template.HandleButton",
+		"Feed.List.Template.DeleteButton",
+		"Feed.List.Template.MenuButton",
+		"Feed.List.Template.Body.Caption",
+		"Feed.List.Template.Body.Outfit.Viewport.WorldModel",
+		"Feed.List.Template.Body.Outfit.Skeleton",
+		"Feed.List.Template.Body.Outfit.FailedLabel",
+		"Feed.List.Template.Body.Outfit.Caption",
+		"Feed.List.Template.Reactions.LikeButton",
+		"Feed.List.Template.Reactions.CommentButton",
+		"Feed.List.Template.Reactions.NoticeLabel",
+	},
+	Onboarding = {
+		"Loading",
+		"Failed.RetryButton",
+		"Form.HandleInput",
+		"Form.ErrorLabel",
+		"Form.SaveButton",
+	},
+	Compose = {
+		"CloseButton",
+		"OutfitTab.Indicator",
+		"TextTab.Indicator",
+		"Card",
+		"CaptionInput",
+		"RestrictedLabel",
+		"ErrorLabel",
+		"SubmitButton",
+		"TopicButton",
+		"Presets.CORAL",
+		"Presets.AMBER",
+		"Presets.MINT",
+		"Presets.SKY",
+		"Presets.LAVENDER",
+		"Presets.CHARCOAL",
+	},
+	Profile = {
+		"CloseButton",
+		"MenuButton",
+		"Avatar",
+		"HandleLabel",
+		"BioLabel",
+		"PostCount",
+		"FollowerCount",
+		"FollowingCount",
+		"FollowersButton",
+		"FollowingButton",
+		"EditButton",
+		"FollowButton",
+		"MoreButton",
+		"Grid.Template.Caption",
+		"Grid.Template.Outfit.Viewport.WorldModel",
+	},
+	ProfileEdit = {
+		"CloseButton",
+		"HandleInput",
+		"SaveHandleButton",
+		"BioInput",
+		"SaveBioButton",
+		"ErrorLabel",
+	},
+	UserList = {
+		"CloseButton",
+		"TitleLabel",
+		"SearchInput",
+		"MoreButton",
+		"List.Template.Avatar",
+		"List.Template.HandleLabel",
+	},
+	Comments = {
+		"CloseButton",
+		"Input",
+		"SubmitButton",
+		"ErrorLabel",
+		"List.MoreButton",
+		"List.Template.Avatar",
+		"List.Template.HandleButton",
+		"List.Template.ContentLabel",
+		"List.Template.DeleteButton",
+		"List.Template.MenuButton",
+	},
+	SafetyMenu = {
+		"Panel.CloseButton",
+		"Panel.TitleLabel",
+		"Panel.ReportButton",
+		"Panel.BlockButton",
+		"Panel.NoticeLabel",
+		"Panel.Reasons.INAPPROPRIATE",
+		"Panel.Reasons.HARASSMENT",
+		"Panel.Reasons.SPAM",
+		"Panel.Reasons.PERSONAL_INFO",
+		"Panel.Reasons.OTHER",
+	},
+}
+
+for screenName, paths in REQUIRED_PATHS do
+	local screen = roblox.deserializeModel(fs.readFile(`roblox/ui/{screenName}.rbxm`))[1]
+	for _, path in paths do
+		local instance = screen
+		for _, name in string.split(path, ".") do
+			instance = instance:FindFirstChild(name)
+			assert(instance, `{screenName}.{path}`)
+		end
+	end
+end
