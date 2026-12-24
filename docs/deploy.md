@@ -4,7 +4,7 @@
 
 ## 구성
 
-월 약 3만 원 이내로 쓰기 위해 EC2 1대에서 DB까지 실행한다(사용자 결정, 2026-12-23). RDS는 출시 전에 옮긴다.
+월 약 3만 원 이내로 쓰기 위해 EC2 1대에서 DB까지 실행한다(사용자 결정, 2026-12-23). 초기 출시(1차)도 이 구성에 S3 주기 백업을 보완해 운영하며, RDS는 유저가 늘어난 뒤 옮긴다(사용자 결정, 2026-12-24).
 
 ```
 Roblox 서버 → HTTPS 443 → EC2 [ caddy → backend:8080 → db:5432 ]
@@ -111,8 +111,15 @@ RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정
 
 ## 출시 전에 할 일
 
-- DB를 RDS PostgreSQL 18로 옮긴다. 단일 AZ `db.t4g.micro`와 gp3 20GB는 월 약 $21가 추가된다([서울 단가](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-northeast-2/index.csv), 2026-12-22 확인).
+- 1차 출시는 현재 EC2 1대 + Docker PostgreSQL + S3 백업 구성으로 시작한다. 출시 전에 아래 3가지를 보완한다.
+  - S3 백업 주기를 하루 1회에서 4~6시간 간격으로 줄여 장애 시 최대 데이터 유실 폭을 줄인다.
+  - `t4g.small`(RAM 2GB)에서 백엔드가 메모리를 다 써 DB가 함께 종료되지 않도록 JVM `-Xmx`와 컨테이너별 메모리 상한을 설정한다.
+  - Docker 컨테이너 로그 로테이션(`max-size`, `max-file`)을 설정해 20GB 디스크가 로그로 가득 차지 않게 한다.
+- 구매한 도메인으로 바꾼다.
+
+## 유저 증가 후 검토할 일
+
+- DAU가 늘어 몇 시간 치 데이터 유실도 감수하기 어렵거나, 2차 출시 이후 포인트·유료 요소가 붙거나, 백엔드 확장이 필요할 때 DB를 RDS PostgreSQL 18로 옮긴다. 단일 AZ `db.t4g.micro`와 gp3 20GB는 월 약 $21가 추가된다([서울 단가](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-northeast-2/index.csv), 2026-12-22 확인).
   - 자동 백업 7일, 스토리지 암호화, 삭제 방지를 켠다. CLI와 API의 백업 보존 기본값은 1일이므로 직접 지정한다.
   - 퍼블릭 액세스를 끄고 백엔드에서 오는 5432만 허용한다. `DB_URL`에 `?sslmode=require`를 붙인다.
-- 구매한 도메인으로 바꾼다.
 - 무중단 배포가 필요하면 Fargate와 로드밸런서로 옮긴다. RDS를 포함해 월 약 $65부터다.
