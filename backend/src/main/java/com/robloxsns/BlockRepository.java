@@ -1,5 +1,7 @@
 package com.robloxsns;
 
+import java.util.List;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -31,6 +33,15 @@ class BlockRepository {
 
 	void delete(long blockerId, long blockedId) {
 		jdbc.update("DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?", blockerId, blockedId);
+	}
+
+	List<UserSearchItem> findBlocked(long blockerId, long beforeId, int count) {
+		return jdbc.query("""
+				SELECT roblox_user_id, handle FROM user_blocks JOIN users ON roblox_user_id = blocked_id
+				WHERE blocker_id = ? AND roblox_user_id < ? AND handle IS NOT NULL
+				ORDER BY roblox_user_id DESC LIMIT ?
+				""", (rs, row) -> new UserSearchItem(rs.getLong("roblox_user_id"), rs.getString("handle")), blockerId,
+				beforeId, count);
 	}
 
 	void deleteFollowsBetween(long userId, long targetId) {

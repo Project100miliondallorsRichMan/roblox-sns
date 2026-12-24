@@ -36,6 +36,20 @@ class BlockService {
 		return users.findHiddenUserIds(userId);
 	}
 
+	UserSearchPage findBlocks(long userId, Long cursor, int limit) {
+		if ((cursor != null && cursor < 1) || limit < 1 || limit > 50) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		}
+		if (!blocks.userExists(userId)) {
+			throw new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+		}
+		List<UserSearchItem> found = blocks.findBlocked(userId, cursor == null ? Long.MAX_VALUE : cursor, limit + 1);
+		if (found.size() <= limit) {
+			return new UserSearchPage(found, null);
+		}
+		return new UserSearchPage(found.subList(0, limit), found.get(limit - 1).userId());
+	}
+
 	private void checkRequest(long userId, long targetId) {
 		if (userId == targetId) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");

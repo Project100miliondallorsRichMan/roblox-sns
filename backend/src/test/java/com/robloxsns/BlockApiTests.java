@@ -3,6 +3,7 @@ package com.robloxsns;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -167,6 +169,81 @@ class BlockApiTests {
 		assertThat(findBlocks()).containsExactlyInAnyOrder(USER_ID + ">" + TARGET_ID, TARGET_ID + ">" + USER_ID);
 	}
 
+	@Test
+	void listsOnlyUsersBlockedByRequester() throws Exception {
+		long mutualId = OTHER_ID + 1;
+		insertUser(USER_ID, "ACTIVE");
+		insertUserWithHandle(TARGET_ID);
+		insertUserWithHandle(OTHER_ID);
+		insertUserWithHandle(mutualId);
+		insertBlock(USER_ID, TARGET_ID);
+		insertBlock(OTHER_ID, USER_ID);
+		insertBlock(USER_ID, mutualId);
+		insertBlock(mutualId, USER_ID);
+		insertBlock(TARGET_ID, OTHER_ID);
+
+		expectPage("", List.of(mutualId, TARGET_ID), null);
+	}
+
+	@Test
+	void excludesBlockedUsersWithoutHandle() throws Exception {
+		insertUser(USER_ID, "ACTIVE");
+		insertUser(TARGET_ID, "ACTIVE");
+		insertUserWithHandle(OTHER_ID);
+		insertBlock(USER_ID, TARGET_ID);
+		insertBlock(USER_ID, OTHER_ID);
+
+		expectPage("", List.of(OTHER_ID), null);
+	}
+
+	@Test
+	void listsBlocksForSuspendedUser() throws Exception {
+		insertUser(USER_ID, "SUSPENDED");
+		insertUserWithHandle(TARGET_ID);
+		insertBlock(USER_ID, TARGET_ID);
+
+		expectPage("", List.of(TARGET_ID), null);
+	}
+
+	@Test
+	void pagesBlocksFromLargestUserId() throws Exception {
+		insertUser(USER_ID, "ACTIVE");
+		List<Long> ids = LongStream.rangeClosed(1, 21).mapToObj(offset -> USER_ID + offset).toList();
+		for (long id : ids) {
+			insertUserWithHandle(id);
+			insertBlock(USER_ID, id);
+		}
+		List<Long> descending = ids.reversed();
+
+		expectPage("", descending.subList(0, 20), descending.get(19));
+		expectPage("?cursor=" + descending.get(19), descending.subList(20, 21), null);
+		expectPage("?limit=2&cursor=" + descending.get(1), descending.subList(2, 4), descending.get(3));
+		expectPage("?limit=21", descending, null);
+	}
+
+	@Test
+	void rejectsInvalidBlockListRequests() throws Exception {
+		expectError(list(""), 404, "USER_NOT_FOUND");
+
+		insertUser(USER_ID, "ACTIVE");
+		for (String query : List.of("?limit=0", "?limit=51", "?cursor=0")) {
+			expectError(list(query), 400, "INVALID_REQUEST");
+		}
+	}
+
+	private ResultActions list(String query) throws Exception {
+		return request(get("/api/users/me/blocks" + query));
+	}
+
+	private void expectPage(String query, List<Long> userIds, Long nextCursor) throws Exception {
+		List<String> users = userIds.stream()
+			.map(id -> "{\"userId\": %d, \"handle\": \"user_%d\"}".formatted(id, id))
+			.toList();
+		list(query).andExpect(status().isOk())
+			.andExpect(content().json("{\"users\": %s, \"nextCursor\": %s}".formatted(users, nextCursor),
+					JsonCompareMode.STRICT));
+	}
+
 	private void awaitWaitingLocks(long expected) {
 		await().atMost(Duration.ofSeconds(10))
 			.until(() -> jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Long.class),
@@ -209,6 +286,15 @@ class BlockApiTests {
 
 	private void insertUser(long id, String status) {
 		jdbc.update("INSERT INTO users (roblox_user_id, roblox_username, status) VALUES (?, 'user', ?)", id, status);
+	}
+
+	private void insertUserWithHandle(long id) {
+		insertUser(id, "ACTIVE");
+		jdbc.update("UPDATE users SET handle = ? WHERE roblox_user_id = ?", "user_" + id, id);
+	}
+
+	private void insertBlock(long blockerId, long blockedId) {
+		jdbc.update("INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)", blockerId, blockedId);
 	}
 
 	private void insertFollow(long followerId, long followingId) {
