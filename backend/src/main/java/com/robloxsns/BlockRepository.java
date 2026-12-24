@@ -17,6 +17,13 @@ class BlockRepository {
 				userId);
 	}
 
+	void lockUsers(long userId, long targetId) {
+		jdbc.queryForList("""
+				SELECT roblox_user_id FROM users WHERE roblox_user_id IN (?, ?)
+				ORDER BY roblox_user_id FOR NO KEY UPDATE
+				""", Long.class, userId, targetId);
+	}
+
 	void insert(long blockerId, long blockedId) {
 		jdbc.update("INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?) ON CONFLICT DO NOTHING", blockerId,
 				blockedId);
