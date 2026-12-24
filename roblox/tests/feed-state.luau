@@ -268,6 +268,81 @@ local function respondWithAuthors(context)
 	end
 end
 
+tests["전체 탭에서 본 글보다 큰 번호가 와야 새 글이 있다"] = function()
+	local state = setup().state
+	state:setLatest(5)
+	assert(not state:hasNewPosts(), "불러오기 전")
+	state:select("ALL")
+	assert(not state:hasNewPosts(), "불러온 직후")
+	state:setLatest(4)
+	assert(not state:hasNewPosts(), "이미 본 글")
+	state:setLatest(5)
+	assert(not state:hasNewPosts(), "불러오기 전에 온 번호")
+	state:setLatest(6)
+	assert(state:hasNewPosts(), "새 글")
+	state:loadMore()
+	assert(state:hasNewPosts(), "다음 페이지를 읽은 뒤")
+end
+
+tests["팔로잉 탭과 주제별 보기에서는 새 글을 알리지 않고 전체 탭은 새로 읽는다"] = function()
+	local state = setup().state
+	for _, topicId in { false, 7 } do
+		state:select(if topicId then "ALL" else "FOLLOWING", topicId or nil)
+		state:setLatest(state.latestId + 10)
+		assert(not state:hasNewPosts())
+		state:select("ALL")
+		assert(not state:hasNewPosts())
+		state:setLatest(state.latestId + 1)
+		assert(state:hasNewPosts())
+	end
+end
+
+tests["다른 탭에서 본 글이 전체 탭에 없으면 새 글로 알린다"] = function()
+	local context = setup()
+	local state = context.state
+	context.respond = function(value)
+		return if value.tab == "ALL" and not value.topicId then page({ 4, 3 }, 3) else page({ 9 }, nil)
+	end
+	for _, topicId in { false, 7 } do
+		state:select(if topicId then "ALL" else "FOLLOWING", topicId or nil)
+		state:select("ALL")
+		state:setLatest(state.latestId + 8)
+		assert(state:hasNewPosts())
+	end
+end
+
+tests["내가 쓴 글의 번호로는 새 글을 알리지 않고 그 글을 지워도 같다"] = function()
+	local state = setup().state
+	state:select("ALL")
+	state:setLatest(5)
+	assert(state:hasNewPosts())
+	state:add({ id = 5 })
+	assert(not state:hasNewPosts(), "작성 응답이 늦게 온 뒤")
+	assert(state:delete(5))
+	assert(not state:hasNewPosts(), "지운 뒤")
+	state:select("FOLLOWING")
+	state:add({ id = 6 })
+	state:select("ALL")
+	state:setLatest(6)
+	assert(not state:hasNewPosts(), "다른 탭에서 쓴 글")
+end
+
+tests["새로 읽으면 새 글이 응답에 없어도 다시 알리지 않는다"] = function()
+	local context = setup()
+	local state = context.state
+	state:select("ALL")
+	state:setLatest(9)
+	assert(state:hasNewPosts())
+	pause(context)
+	local thread = start(function()
+		state:select("ALL")
+	end)
+	assert(not state:hasNewPosts(), "읽는 중")
+	assert(coroutine.resume(thread))
+	expectPosts(state, { 4, 3 })
+	assert(not state:hasNewPosts(), "읽은 뒤")
+end
+
 tests["차단하면 불러온 글에서 그 유저의 글만 빠진다"] = function()
 	local context = setup()
 	local state = context.state
