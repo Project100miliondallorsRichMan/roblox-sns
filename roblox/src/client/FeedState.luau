@@ -19,6 +19,8 @@ function FeedState.new(deps: Deps)
 		errorCode = nil :: string?,
 		canLoadEndlessly = nil :: boolean?,
 		version = 0,
+		latestId = 0,
+		seenId = 0,
 		deletedIds = {} :: { [number]: boolean },
 		hiddenUserIds = {} :: { [number]: boolean },
 	}, FeedState)
@@ -60,6 +62,9 @@ local function load(self: any)
 	self.loading = false
 	if response.ok then
 		for _, post in response.posts do
+			if self.tab == "ALL" and not self.topicId then
+				self.seenId = math.max(self.seenId, post.id)
+			end
 			local isRemoved = self.deletedIds[post.id] or self.hiddenUserIds[post.authorId]
 			if not isRemoved and not indexOf(self.posts, post.id) then
 				table.insert(self.posts, post)
@@ -75,6 +80,9 @@ end
 
 function FeedState.select(self: any, tab: string, topicId: number?)
 	self.version += 1
+	if tab == "ALL" and not topicId then
+		self.seenId = math.max(self.seenId, self.latestId)
+	end
 	self.tab = tab
 	self.topicId = topicId
 	self.posts = {}
@@ -91,7 +99,17 @@ function FeedState.loadMore(self: any)
 	end
 end
 
+function FeedState.setLatest(self: any, latestId: number)
+	self.latestId = latestId
+	self.deps.changed()
+end
+
+function FeedState.hasNewPosts(self: any): boolean
+	return self.isLoaded and self.tab == "ALL" and not self.topicId and self.latestId > self.seenId
+end
+
 function FeedState.add(self: any, post: any)
+	self.seenId = math.max(self.seenId, post.id)
 	local belongs = self.tab == "ALL" and (self.topicId == nil or post.topicId == self.topicId)
 	if belongs and not indexOf(self.posts, post.id) then
 		table.insert(self.posts, 1, post)

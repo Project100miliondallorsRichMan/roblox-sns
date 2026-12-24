@@ -9,6 +9,7 @@ local OutfitLoader = require(script.Parent.OutfitLoader)
 local OutfitView = require(script.Parent.OutfitView)
 
 local REMOTE_TIMEOUT_SECONDS = 5
+local NEW_POSTS_MARGIN = UDim.new(0, 8)
 local DEFAULT_CARD_COLOR = Color3.fromRGB(128, 128, 128)
 local DARK_TEXT_COLOR = Color3.fromRGB(26, 26, 26)
 local EMPTY_TOPIC_MESSAGE = "아직 참여한 글이 없어요"
@@ -44,6 +45,7 @@ function Feed.start(
 	local presets = compose and compose:FindFirstChild("Presets")
 	local tabs = { ALL = screen.AllTab, FOLLOWING = screen.FollowingTab }
 	local moreButton = list.MoreButton
+	local newPostsButton = screen:FindFirstChild("NewPostsButton")
 	local cards: { [any]: any } = {}
 	local canShowOutfits = list.Template.Body:FindFirstChild("Outfit") ~= nil
 	local hasReactions = list.Template:FindFirstChild("Reactions") ~= nil
@@ -200,6 +202,10 @@ function Feed.start(
 		for name, tab in tabs do
 			tab.Indicator.Visible = name == state.tab and not state.topicId
 		end
+		if newPostsButton then
+			newPostsButton.Visible = state:hasNewPosts()
+			newPostsButton.Position = UDim2.new(newPostsButton.Position.X, list.Position.Y + NEW_POSTS_MARGIN)
+		end
 		local width = list.AbsoluteWindowSize.X
 		if width == 0 then
 			return
@@ -243,6 +249,19 @@ function Feed.start(
 	for name, tab in tabs do
 		tab.Activated:Connect(function()
 			show(name)
+		end)
+	end
+	if newPostsButton then
+		newPostsButton.Activated:Connect(function()
+			show("ALL")
+		end)
+		task.spawn(function()
+			local newPosts = remotes:WaitForChild("NewPosts", REMOTE_TIMEOUT_SECONDS) :: RemoteEvent?
+			if newPosts then
+				newPosts.OnClientEvent:Connect(function(latestId: number)
+					state:setLatest(latestId)
+				end)
+			end
 		end)
 	end
 	task.spawn(state.select, state, "ALL")
