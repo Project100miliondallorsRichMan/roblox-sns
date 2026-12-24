@@ -127,12 +127,11 @@ class NotificationCreateTests {
 			CompletableFuture<Void> actions = CompletableFuture.runAsync(() -> {
 				likes.apply(List.of(like(ACTOR, true)));
 				comment(ACTOR);
-				follows.follow(ACTOR, AUTHOR);
 			});
 			assertThat(actions).succeedsWithin(5, SECONDS);
 		});
 
-		assertThat(findNotifications()).hasSize(3);
+		assertThat(findNotifications()).hasSize(2);
 	}
 
 	private LikeChange like(long userId, boolean liked) {

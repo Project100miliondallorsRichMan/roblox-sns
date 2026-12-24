@@ -1,6 +1,8 @@
 package com.robloxsns;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,6 +34,8 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminSessionTests {
 
 	private static final String PASSWORD = "correct-password";
+
+	private static final AtomicInteger usedIps = new AtomicInteger();
 
 	@RestController
 	static class ProbeController {
@@ -48,7 +53,7 @@ class AdminSessionTests {
 	@Autowired
 	private JdbcTemplate jdbc;
 
-	@Autowired
+	@MockitoSpyBean
 	private AdminAccounts accounts;
 
 	@Autowired
@@ -61,6 +66,8 @@ class AdminSessionTests {
 	private String serverSecret;
 
 	private final HttpClient client = HttpClient.newHttpClient();
+
+	private String forwardedFor = "203.0.113." + usedIps.incrementAndGet();
 
 	@BeforeEach
 	void createAccount() {
@@ -130,24 +137,30 @@ class AdminSessionTests {
 	}
 
 	@Test
-	void locksAfterFiveConsecutiveFailuresForFifteenMinutes() throws Exception {
-		failTimes(4);
+	void locksIpAfterFiveFailures() throws Exception {
+		failTimes("minsu", 4);
 		expect(login("minsu", PASSWORD), 200, "{}");
-		failTimes(5);
+		failTimes("minsu", 5);
 		expectLocked(login("minsu", PASSWORD));
-		assertThat(jdbc.queryForObject("""
-				SELECT locked_until BETWEEN now() + interval '14 minutes' AND now() + interval '15 minutes'
-				FROM admin_accounts
-				""", Boolean.class)).isTrue();
 
-		jdbc.update("UPDATE admin_accounts SET locked_until = now() + interval '5 seconds'");
+		forwardedFor = "198.51.100.1, " + forwardedFor;
 		expectLocked(login("minsu", PASSWORD));
-		jdbc.update("UPDATE admin_accounts SET locked_until = now()");
-		failTimes(1);
+	}
+
+	@Test
+	void locksIpForUnknownLoginIdLikeWrongPassword() throws Exception {
+		failTimes("nobody", 5);
+		expectLocked(login("nobody", "wrong"));
+		expectLocked(login("minsu", PASSWORD));
+	}
+
+	@Test
+	void doesNotLockAccountForOtherIps() throws Exception {
+		failTimes("minsu", 5);
+		jdbc.update("UPDATE admin_accounts SET failed_count = 5, locked_until = now() + interval '15 minutes'");
+
+		forwardedFor = "198.51.100.2";
 		expect(login("minsu", PASSWORD), 200, "{}");
-		assertThat(jdbc.queryForMap("SELECT failed_count, locked_until FROM admin_accounts"))
-			.containsEntry("failed_count", 0)
-			.containsEntry("locked_until", null);
 	}
 
 	@Test
@@ -160,6 +173,7 @@ class AdminSessionTests {
 
 		assertThat(Collections.frequency(statuses, 401)).isEqualTo(5);
 		assertThat(Collections.frequency(statuses, 429)).isEqualTo(15);
+		verify(accounts, times(5)).verify("minsu", "wrong");
 	}
 
 	private long fastestUnknownLogin() {
@@ -176,9 +190,9 @@ class AdminSessionTests {
 		return fastest;
 	}
 
-	private void failTimes(int count) throws Exception {
+	private void failTimes(String loginId, int count) throws Exception {
 		for (int i = 0; i < count; i++) {
-			expect(login("minsu", "wrong"), 401, "{\"code\":\"INVALID_CREDENTIALS\"}");
+			expect(login(loginId, "wrong"), 401, "{\"code\":\"INVALID_CREDENTIALS\"}");
 		}
 	}
 
@@ -205,7 +219,8 @@ class AdminSessionTests {
 	private HttpRequest request(String method, String path, String body, String... headers) {
 		HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
 			.method(method, BodyPublishers.ofString(body))
-			.header("Content-Type", "application/json");
+			.header("Content-Type", "application/json")
+			.header("X-Forwarded-For", forwardedFor);
 		return headers.length == 0 ? builder.build() : builder.headers(headers).build();
 	}
 

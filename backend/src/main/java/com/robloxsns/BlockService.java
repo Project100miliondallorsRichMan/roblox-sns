@@ -24,6 +24,7 @@ class BlockService {
 		if (!blocks.userExists(targetId)) {
 			throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND");
 		}
+		blocks.lockUsers(userId, targetId);
 		blocks.insert(userId, targetId);
 		blocks.deleteFollowsBetween(userId, targetId);
 		return users.findHiddenUserIds(userId);

@@ -9,16 +9,20 @@ class FollowService {
 
 	private final FollowRepository follows;
 
+	private final BlockRepository blocks;
+
 	private final NotificationRepository notifications;
 
-	FollowService(FollowRepository follows, NotificationRepository notifications) {
+	FollowService(FollowRepository follows, BlockRepository blocks, NotificationRepository notifications) {
 		this.follows = follows;
+		this.blocks = blocks;
 		this.notifications = notifications;
 	}
 
 	@Transactional
 	void follow(long followerId, long followingId) {
 		checkRequest(followerId, followingId);
+		blocks.lockUsers(followerId, followingId);
 		if (!follows.existsWithoutBlock(followerId, followingId)) {
 			throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND");
 		}
