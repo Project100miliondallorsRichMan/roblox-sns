@@ -9,6 +9,7 @@ local Comments = require(script.Parent.Comments)
 local Compose = require(script.Parent.Compose)
 local Feed = require(script.Parent.Feed)
 local Layout = require(script.Parent.Layout)
+local Notifications = require(script.Parent.Notifications)
 local Onboarding = require(script.Parent.Onboarding)
 local Profile = require(script.Parent.Profile)
 local SafetyMenu = require(script.Parent.SafetyMenu)
@@ -47,6 +48,7 @@ local safetyMenu = SafetyMenu.start(
 )
 local openMenu = safetyMenu and safetyMenu.open
 local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, openMenu)
+Notifications.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
 comments = Comments.start(
 	app,
 	ReplicatedStorage:WaitForChild("Remotes") :: Folder,

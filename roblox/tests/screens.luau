@@ -90,9 +90,13 @@ end
 local tests = {}
 
 tests["하나를 열면 나머지가 닫힌다"] = function()
-	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
+	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments", "Notifications" }
 	for _, opened in names do
-		local app = createApp({ Compose = true, Profile = true, ProfileEdit = true, UserList = true, Comments = true })
+		local visibleByName = {}
+		for _, name in names do
+			visibleByName[name] = true
+		end
+		local app = createApp(visibleByName)
 		app[opened].Visible = false
 		Screens.show(app, opened)
 		for _, name in names do
@@ -119,7 +123,7 @@ tests["Onboarding과 Content는 그대로 둔다"] = function()
 end
 
 tests["화면이 열리면 피드와 탭 바만 꺼지고 직접 닫으면 0.5초 뒤에 켜진다"] = function()
-	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
+	local names = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments", "Notifications" }
 	local visibleByName = { Onboarding = false }
 	for _, name in names do
 		visibleByName[name] = false

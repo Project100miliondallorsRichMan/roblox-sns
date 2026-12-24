@@ -15,8 +15,11 @@ class AdminController {
 
 	private final AdminAccounts accounts;
 
-	AdminController(AdminAccounts accounts) {
+	private final LoginAttempts attempts;
+
+	AdminController(AdminAccounts accounts, LoginAttempts attempts) {
 		this.accounts = accounts;
+		this.attempts = attempts;
 	}
 
 	@PostMapping("/admin/login")
@@ -24,7 +27,9 @@ class AdminController {
 		if (login.loginId() == null || login.password() == null) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 		}
+		attempts.add(request.getRemoteAddr());
 		accounts.verify(login.loginId(), login.password());
+		attempts.clear(request.getRemoteAddr());
 		HttpSession session = request.getSession();
 		request.changeSessionId();
 		session.setAttribute(AdminSessionFilter.LOGIN_ID, login.loginId());

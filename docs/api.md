@@ -243,17 +243,18 @@
 {
   "notifications": [{
     "id": 88, "type": "LIKE", "actorId": 123, "actorHandle": "minsu_01",
-    "postId": 101, "read": false, "createdAt": 1766448000
+    "postId": 101, "postCaption": "오늘은 초록", "read": false, "createdAt": 1766448000
   }],
   "nextCursor": null
 }
 ```
 
-- `type`: `LIKE`, `COMMENT`, `FOLLOW`. `FOLLOW`이면 `postId`는 `null`입니다.
+- `type`: `LIKE`, `COMMENT`, `FOLLOW`. `FOLLOW`이면 `postId`와 `postCaption`은 `null`입니다.
+- `postCaption`: 알림이 달린 내 글의 `caption`입니다. 설명이 없는 코디는 `null`입니다.
 - 순서, `cursor`, `nextCursor`, `limit` 규칙은 [조회 API](#조회-api)와 같습니다.
-- 본인 행동과 차단 관계인 유저의 알림은 만들지 않습니다. 알림이 생긴 뒤에 차단 관계가 된 유저와 핸들이 없는 유저의 알림은 목록에서 뺍니다.
+- 본인 행동과 차단 관계인 유저의 알림은 만들지 않습니다. 알림이 생긴 뒤에 차단 관계가 된 유저와 핸들이 없는 유저, 숨김 상태인 글의 알림은 목록에서 뺍니다. 차단이나 숨김이 풀리면 다시 보냅니다.
 - 같은 유저가 같은 글에 누른 좋아요와 같은 유저의 팔로우는 취소했다가 다시 해도 알림을 한 번만 만듭니다.
-- 게시물을 삭제하면 그 글의 알림도 지웁니다.
+- 게시물을 삭제하면 그 글의 알림도 지웁니다. 댓글을 삭제하거나 좋아요와 팔로우를 취소해도 알림은 남습니다.
 - `POST /api/notifications/read`는 내 알림 중 `id`가 `lastId` 이하인 것을 모두 읽음으로 바꿉니다. 같은 요청을 다시 보내도 결과가 같습니다.
 
 ## 데이터 삭제 웹훅
@@ -328,7 +329,7 @@
 | `GET /admin/reports` | 쿼리 `status=OPEN`, `cursor`, `limit`(기본 20) | 아래 신고 목록 |
 | `PATCH /admin/reports/{id}` | `{ "status": "ACCEPTED" }` | `{}` |
 
-- 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 5번 연속 틀리면 15분 동안 `LOGIN_LOCKED`를 보냅니다.
+- 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 같은 IP에서 15분 안에 5번 틀리면 그 IP의 로그인 요청에 15분 동안 `LOGIN_LOCKED`를 보냅니다. 없는 아이디도 똑같이 세고, 로그인에 성공하면 횟수를 지웁니다.
 - `GET /admin/users/{handle}`의 `{handle}`에는 핸들이나 로블록스 이름 전체를 대소문자 구분 없이 넣습니다. 핸들이 같은 유저를 먼저 보내고, 없으면 로블록스 이름이 같은 유저를 보냅니다. 로블록스 이름이 같은 유저가 여럿이면 가장 최근에 만든 유저를 보냅니다.
 - 유저의 `status`는 `ACTIVE` 또는 `SUSPENDED`입니다.
 - `topicDate`는 UTC 날짜입니다. 이미 주제가 있는 날짜이면 `TOPIC_EXISTS`를 보냅니다.
@@ -451,7 +452,7 @@
 | `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨, 웹훅 서명이 없거나 틀리거나 시간이 지남 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `INVALID_CREDENTIALS` | 관리자 로그인 정보가 틀림 | 401 | X, 관리자 웹에만 전달 |
-| `LOGIN_LOCKED` | 관리자 로그인을 5번 연속 틀려 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
+| `LOGIN_LOCKED` | 같은 IP에서 관리자 로그인을 5번 틀려 그 IP가 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
 | `TOPIC_EXISTS` | 이미 주제가 있는 날짜 | 409 | X, 관리자 웹에만 전달 |
 | `SERVER_ERROR` | 백엔드 장애, 응답 없음, 필터링 호출 실패, 등록 전 요청, 너무 빠른 요청 | 500 | O |
 

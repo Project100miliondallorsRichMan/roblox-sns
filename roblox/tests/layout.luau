@@ -15,7 +15,7 @@ local Layout = luau.load(fs.readFile("roblox/src/client/Layout.luau"), {
 	},
 })()
 
-local SCREEN_NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" }
+local SCREEN_NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments", "Notifications" }
 
 local function createFrame(name, parent)
 	local frame = roblox.Instance.new("Frame")
