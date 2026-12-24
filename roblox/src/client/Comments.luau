@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 
 local CommentState = require(script.Parent.CommentState)
+local DeleteButton = require(script.Parent.DeleteButton)
 local Errors = require(script.Parent.Errors)
 local Screens = require(script.Parent.Screens)
 
@@ -36,20 +37,8 @@ function Comments.start(
 		end)
 		item.ContentLabel.Text = comment.content
 		item.DeleteButton.Visible = state:canDelete(comment)
-		local confirming = false
-		item.DeleteButton.Activated:Connect(function()
-			if not confirming then
-				confirming = true
-				item.DeleteButton.Text = "정말 삭제할까요?"
-				return
-			end
-			item.DeleteButton.Interactable = false
-			item.DeleteButton.Text = "삭제 중..."
-			if not state:delete(comment.id) then
-				confirming = false
-				item.DeleteButton.Interactable = true
-				item.DeleteButton.Text = "삭제하지 못했어요"
-			end
+		DeleteButton.connect(item.DeleteButton, function()
+			return state:delete(comment.id)
 		end)
 		local menuButton = item:FindFirstChild("MenuButton")
 		if menuButton then
