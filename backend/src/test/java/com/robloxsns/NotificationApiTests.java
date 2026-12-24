@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.stream.LongStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -136,6 +137,57 @@ class NotificationApiTests {
 		}
 		expectError(find(""), 404, "USER_NOT_FOUND");
 		expectError(markRead(USER, 1), 404, "USER_NOT_FOUND");
+	}
+
+	@Test
+	void findsOnlyRequestedUsersWithUnreadNotifications() throws Exception {
+		insert(USER, ACTOR, "LIKE", postId);
+		long last = insert(USER, ACTOR, "COMMENT", postId);
+		insert(OTHER, ACTOR, "FOLLOW", null);
+
+		expectUnread(List.of(USER, ACTOR), USER);
+		expectUnread(List.of(USER, OTHER, ACTOR), USER, OTHER);
+		markRead(USER, last);
+		expectUnread(List.of(USER, OTHER, ACTOR), OTHER);
+		expectUnread(List.of(USER));
+	}
+
+	@Test
+	void ignoresUnreadNotificationsMissingFromTheList() throws Exception {
+		long hiddenPostId = insertPost("숨긴 글");
+		insert(USER, ACTOR, "COMMENT", hiddenPostId);
+		insert(USER, OTHER, "FOLLOW", null);
+		jdbc.update("UPDATE posts SET is_hidden = true WHERE id = ?", hiddenPostId);
+
+		for (List<Long> block : List.of(List.of(USER, OTHER), List.of(OTHER, USER))) {
+			jdbc.update("INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)", block.get(0), block.get(1));
+			expectUnread(List.of(USER));
+			jdbc.update("DELETE FROM user_blocks");
+		}
+		expectUnread(List.of(USER), USER);
+		jdbc.update("UPDATE users SET handle = NULL WHERE roblox_user_id = ?", OTHER);
+		expectUnread(List.of(USER));
+	}
+
+	@Test
+	void rejectsInvalidUnreadRequests() throws Exception {
+		expectUnread(LongStream.rangeClosed(1, 100).boxed().toList());
+		String tooMany = LongStream.rangeClosed(1, 101).boxed().toList().toString();
+		for (String invalid : List.of("null", "[]", "[null]", "[\"a\"]", tooMany)) {
+			expectError(findUnread(invalid), 400, "INVALID_REQUEST");
+		}
+	}
+
+	private void expectUnread(List<Long> userIds, Long... expected) throws Exception {
+		findUnread(userIds.toString()).andExpect(status().isOk())
+			.andExpect(content().json("{\"userIds\": %s}".formatted(List.of(expected)), JsonCompareMode.LENIENT))
+			.andExpect(jsonPath("$.userIds.length()").value(expected.length));
+	}
+
+	private ResultActions findUnread(String userIds) throws Exception {
+		return mvc.perform(post("/api/notifications/unread").header("X-Server-Secret", serverSecret)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"userIds\": " + userIds + "}"));
 	}
 
 	private void expectPage(ResultActions result, List<Long> ids, Long nextCursor) throws Exception {
