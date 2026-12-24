@@ -10,7 +10,7 @@ local TextSubmission = require("../src/server/TextSubmission")
 local UserLists = require("../src/server/UserLists")
 
 local REQUEST_LIMIT = 400
-local MAX_PLAYERS = 40
+local MAX_PLAYERS = 35
 local SIMULATED_SECONDS = 600
 local WINDOW_SECONDS = 60
 local RESPONSE_SECONDS = 0.1
@@ -246,7 +246,11 @@ function ACTIONS.createPost(server: any, visitor: any)
 end
 
 function ACTIONS.openProfile(server: any, visitor: any)
-	server.profiles:get(visitor.player, `user_{math.random(1000)}`)
+	local handle = `user_{math.random(1000)}`
+	local firstPage = server.profiles:get(visitor.player, handle)
+	if firstPage.ok and firstPage.data.nextCursor then
+		server.profiles:get(visitor.player, handle, firstPage.data.nextCursor)
+	end
 end
 
 function ACTIONS.follow(server: any, visitor: any)
