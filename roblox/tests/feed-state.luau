@@ -9,6 +9,7 @@ local function loadClient(name)
 		debugName = name,
 		environment = {
 			Color3 = roblox.Color3,
+			UDim = roblox.UDim,
 			UDim2 = roblox.UDim2,
 			Vector2 = roblox.Vector2,
 			game = { GetService = function() end },
