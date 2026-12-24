@@ -1,5 +1,6 @@
 package com.robloxsns;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +23,11 @@ class NotificationController {
 	NotificationPage find(@RequestHeader("X-Roblox-User-Id") long userId, @RequestParam(required = false) Long cursor,
 			@RequestParam(defaultValue = "20") int limit) {
 		return notifications.find(userId, cursor, limit);
+	}
+
+	@PostMapping("/api/notifications/unread")
+	Map<String, List<Long>> findUnread(@RequestBody NotificationUnreadRequest request) {
+		return Map.of("userIds", notifications.findUnread(request.userIds()));
 	}
 
 	@PostMapping("/api/notifications/read")

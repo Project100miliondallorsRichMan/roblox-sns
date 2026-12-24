@@ -248,6 +248,7 @@
 | `POST /api/reports` | `{ "targetType": "POST", "targetId": 101, "reason": "SPAM" }` | `{}` |
 | `GET /api/notifications` | 쿼리 `cursor`, `limit`(기본 20) | 아래 알림 목록 |
 | `POST /api/notifications/read` | `{ "lastId": 88 }` | `{}` |
+| `POST /api/notifications/unread` | `{ "userIds": [123, 456] }` | `{ "userIds": [123] }` |
 
 - 오류가 겹치면 `INVALID_REQUEST` → `USER_NOT_FOUND` → `NOT_FOUND` → `ALREADY_REPORTED` 순서로 먼저 해당하는 하나만 보냅니다.
 - 정지된 유저도 신고, 알림 조회와 읽음 처리는 할 수 있습니다.
@@ -289,6 +290,7 @@
 - 같은 유저가 같은 글에 누른 좋아요와 같은 유저의 팔로우는 취소했다가 다시 해도 알림을 한 번만 만듭니다.
 - 게시물을 삭제하면 그 글의 알림도 지웁니다. 댓글을 삭제하거나 좋아요와 팔로우를 취소해도 알림은 남습니다.
 - `POST /api/notifications/read`는 내 알림 중 `id`가 `lastId` 이하인 것을 모두 읽음으로 바꿉니다. 같은 요청을 다시 보내도 결과가 같습니다.
+- `POST /api/notifications/unread`는 보낸 유저 중 읽지 않은 알림이 있는 유저만 돌려줍니다. 목록에서 빼는 알림은 세지 않습니다. `X-Roblox-User-Id`를 사용하지 않습니다. `userIds`는 1~100개이고, 비었거나 넘으면 `INVALID_REQUEST`입니다.
 
 ## 데이터 삭제 웹훅
 
@@ -453,17 +455,20 @@
 - 응답의 `hiddenUserIds`에 상대가 있으면 같은 게임 서버에 있는 두 유저의 저장 목록에 서로를 추가하고, 없으면 서로를 뺍니다. 상대가 다른 서버에 있으면 상대의 목록은 다음 접속 때 갱신됩니다.
 - 화면은 차단에 성공하면 이미 불러온 상대의 글과 댓글을 지웁니다.
 - `canShareContent`가 `false`인 유저도 `BlockUser`, `Report`, `GetNotifications`, `ReadNotifications`를 쓸 수 있습니다.
-- 요청 한도에 가까워지면 `GetNotifications`와 새 글 확인은 늦추고, `BlockUser`와 `Report`는 늦추지 않고 보냅니다.
+- 요청 한도에 가까워지면 `GetNotifications`, 새 글 확인, 읽지 않은 알림 확인은 늦추고, `BlockUser`와 `Report`는 늦추지 않고 보냅니다.
 
-새 글은 `Remotes` 폴더의 `RemoteEvent`로 로블록스 서버가 화면에 알립니다.
+새 글과 읽지 않은 알림은 `Remotes` 폴더의 `RemoteEvent`로 로블록스 서버가 화면에 알립니다.
 
 | 이름 | 화면이 받는 값 |
 |---|---|
 | `NewPosts` | `latestId: number` |
+| `UnreadNotifications` | `hasUnread: boolean` |
 
 - 로블록스 서버는 접속 인원과 관계없이 25초마다 한 번 `GET /api/posts/latest-id?tab=ALL`을 호출하고, `latestId`가 이전보다 커졌을 때만 모든 화면에 보냅니다. 시작한 뒤 첫 결과는 기준으로만 씁니다.
 - 보내기 전에 저장해 둔 전체 피드의 첫 페이지를 지웁니다. 그래야 새로고침에 새 글이 바로 나옵니다.
 - 화면은 이미 가진 글보다 `latestId`가 크면 전체 탭에만 `새 게시물` 배지를 보여주고, 누르면 배지를 지우고 새로고침합니다.
+- 새 글을 확인한 뒤 접속한 유저를 모아 `POST /api/notifications/unread`를 한 번 호출하고, 유저마다 읽지 않은 알림이 있는지를 보냅니다. 실패하면 보내지 않습니다. 등록된 유저가 없으면 호출하지 않습니다.
+- 화면은 `hasUnread`가 `true`이면 알림 버튼에 빨간 점을 보여주고, `false`이거나 알림을 열면 지웁니다.
 
 ### 정책 제한
 

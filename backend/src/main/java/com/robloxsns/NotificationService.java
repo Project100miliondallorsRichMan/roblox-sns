@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 @Service
 class NotificationService {
 
+	private static final int MAX_USERS = 100;
+
 	private final NotificationRepository notifications;
 
 	private final BlockRepository blocks;
@@ -26,6 +28,12 @@ class NotificationService {
 			return new NotificationPage(found, null);
 		}
 		return new NotificationPage(found.subList(0, limit), found.get(limit - 1).id());
+	}
+
+	List<Long> findUnread(List<Long> userIds) {
+		require(userIds != null && !userIds.isEmpty() && userIds.size() <= MAX_USERS && !userIds.contains(null),
+				HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		return notifications.findUnread(userIds);
 	}
 
 	void markRead(long userId, Long lastId) {
