@@ -150,8 +150,8 @@ tests["글 없는 코디는 성공하고 10초가 지나야 다시 발행하고 
 		readCount += 1
 		return OUTFIT
 	end
-	expectCode(state.posts:create(PLAYER, outfit), "SERVER_ERROR")
-	expectCode(state.posts:create(PLAYER, { type = "OUTFIT", caption = "" }), "SERVER_ERROR")
+	expectCode(state.posts:create(PLAYER, outfit), "TEXT_COOLDOWN")
+	expectCode(state.posts:create(PLAYER, { type = "OUTFIT", caption = "" }), "TEXT_COOLDOWN")
 	assert(readCount == 0 and #state.requests == 3)
 	state.time = 110
 	assert(state.posts:create(PLAYER, outfit).ok)

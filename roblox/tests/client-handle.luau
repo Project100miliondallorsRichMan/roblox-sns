@@ -1,5 +1,57 @@
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+
 local Errors = require("../src/client/Errors")
 local Handle = require("../src/client/Handle")
+
+local Onboarding = luau.load(fs.readFile("roblox/src/client/Onboarding.luau"), {
+	debugName = "Onboarding",
+	environment = {
+		script = { Parent = { Handle = "Handle" } },
+		task = { wait = function() end },
+		require = function(path)
+			assert(path == "Handle", path)
+			return Handle
+		end,
+	},
+})()
+
+local function createNode(children)
+	function children:FindFirstChild(name)
+		return self[name]
+	end
+	return children
+end
+
+local function startOnboarding(responses)
+	local state = { calls = 0, retries = 0, loaded = 0 }
+	local retryButton = { Activated = {} }
+	function retryButton.Activated:Wait()
+		state.retries += 1
+	end
+	local saveButton = { Activated = { Connect = function() end } }
+	state.form = createNode({ HandleInput = {}, ErrorLabel = {}, SaveButton = saveButton })
+	state.onboarding = createNode({
+		Visible = true,
+		Loading = {},
+		Failed = createNode({ RetryButton = retryButton }),
+		Form = state.form,
+	})
+	local getMe = {}
+	function getMe:InvokeServer()
+		state.calls += 1
+		return responses[state.calls]
+	end
+	local remotes = {}
+	function remotes:WaitForChild(name)
+		return if name == "GetMe" then getMe else {}
+	end
+	Onboarding.start(createNode({ Onboarding = state.onboarding }), remotes, function()
+		assert(state.calls == #responses, "성공하기 전에 알림")
+		state.loaded += 1
+	end)
+	return state
+end
 
 local tests = {}
 
@@ -14,6 +66,19 @@ end
 tests["핸들이 있으면 공유 여부와 관계없이 설정을 건너뛴다"] = function()
 	assert(Handle.needsSetup("minsu_01", true) == false)
 	assert(Handle.needsSetup("minsu_01", false) == false)
+end
+
+tests["접속 정보를 다시 시도해 성공하면 한 번 알린다"] = function()
+	local failure = { ok = false, code = "SERVER_ERROR" }
+	local state = startOnboarding({ failure, failure, { ok = true, handle = "minsu_01", canShareContent = true } })
+	assert(state.retries == 2 and state.loaded == 1)
+	assert(not state.onboarding.Visible)
+end
+
+tests["핸들을 정해야 하는 유저도 접속 정보를 읽으면 바로 알린다"] = function()
+	local state = startOnboarding({ { ok = false, code = "SERVER_ERROR" }, { ok = true, canShareContent = true } })
+	assert(state.loaded == 1)
+	assert(state.onboarding.Visible and state.form.Visible)
 end
 
 tests["공유 제한과 정지는 다른 화면과 같은 문구로 알린다"] = function()

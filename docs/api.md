@@ -443,7 +443,7 @@
 | `INVALID_HANDLE` | 핸들 형식 오류 | 400 | O |
 | `HANDLE_TAKEN` | 이미 사용 중인 핸들 | 409 | O |
 | `HANDLE_CHANGE_LIMIT` | 30일 안에 다시 변경 | 429 | O |
-| `TEXT_COOLDOWN` | 60초 안에 다시 작성 | 429 | O |
+| `TEXT_COOLDOWN` | 60초 안에 다시 작성. 글 없는 코디는 발행하고 10초 안에 다시 발행(로블록스 서버가 판단) | 429 | O |
 | `TEXT_FILTERED` | 필터링 결과가 원문과 다름 | 없음, 로블록스 서버가 판단 | O |
 | `INVALID_TEXT` | 글이 비었거나 길이 제한을 넘음 | 400 | O |
 | `NOT_FOUND` | 대상이 없거나 권한이 없음 | 404 | O |

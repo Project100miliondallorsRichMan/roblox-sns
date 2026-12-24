@@ -63,11 +63,18 @@ feed = Feed.start(
 	openMenu
 )
 local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
-Topic.start(
+local retryTopic = Topic.start(
 	app,
 	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
 	compose and compose.open,
 	feed and feed.showTopic
 )
 Summary.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
-Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
+Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, function()
+	if feed then
+		task.spawn(feed.retry)
+	end
+	if retryTopic then
+		task.spawn(retryTopic)
+	end
+end)
