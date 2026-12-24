@@ -5,9 +5,11 @@ local REQUIRED_PATHS = {
 	Content = {
 		"Sidebar.SearchButton",
 		"Sidebar.ComposeButton",
+		"Sidebar.NotificationButton",
 		"Sidebar.ProfileButton",
 		"TabBar.SearchButton",
 		"TabBar.ComposeButton",
+		"TabBar.NotificationButton",
 		"TabBar.ProfileButton",
 		"RightPanel.ProfileButton.Avatar",
 		"RightPanel.ProfileButton.HandleLabel",
@@ -18,6 +20,7 @@ local REQUIRED_PATHS = {
 		"Feed.Topic.JoinButton",
 		"Feed.AllTab.Indicator",
 		"Feed.FollowingTab.Indicator",
+		"Feed.NewPostsButton",
 		"Feed.List.MoreButton",
 		"Feed.List.Template.Avatar",
 		"Feed.List.Template.HandleButton",
@@ -35,6 +38,7 @@ local REQUIRED_PATHS = {
 	Onboarding = {
 		"Loading",
 		"Failed.RetryButton",
+		"Form.Hint",
 		"Form.HandleInput",
 		"Form.ErrorLabel",
 		"Form.SaveButton",
@@ -100,6 +104,14 @@ local REQUIRED_PATHS = {
 		"List.Template.ContentLabel",
 		"List.Template.DeleteButton",
 		"List.Template.MenuButton",
+	},
+	Notifications = {
+		"CloseButton",
+		"List.MoreButton",
+		"List.Template.Avatar",
+		"List.Template.MessageLabel",
+		"List.Template.CaptionLabel",
+		"List.Template.UnreadBackground",
 	},
 	SafetyMenu = {
 		"Panel.CloseButton",
