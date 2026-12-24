@@ -15,7 +15,7 @@ aws ecr get-login-password --region $REGION | docker login -u AWS --password-std
 docker pull -q "$IMAGE"
 docker logout "${IMAGE%%/*}" >/dev/null
 docker network inspect app >/dev/null 2>&1 || docker network create app
-docker inspect db >/dev/null 2>&1 || docker run -d --name db --network app --restart unless-stopped $LOGS --env-file $DIR/db.env -v db-data:/var/lib/postgresql postgres:18-alpine
+docker inspect db >/dev/null 2>&1 || docker run -d --name db --network app --restart unless-stopped --memory=512m $LOGS --env-file $DIR/db.env -v db-data:/var/lib/postgresql postgres:18-alpine
 until docker exec db pg_isready -h 127.0.0.1 -U roblox_sns -d roblox_sns >/dev/null; do sleep 1; done
 EMPTY=$(docker exec db psql -U roblox_sns -d roblox_sns -Atc "SELECT to_regclass('public.flyway_schema_history') IS NULL")
 if [ "$EMPTY" = t ]; then
@@ -29,4 +29,4 @@ if [ "$EMPTY" = t ]; then
   fi
 fi
 docker rm -f backend >/dev/null 2>&1 || true
-docker run -d --name backend --network app --restart unless-stopped $LOGS --env-file $DIR/backend.env "$IMAGE"
+docker run -d --name backend --network app --restart unless-stopped --memory=1024m -e JAVA_TOOL_OPTIONS=-Xmx768m $LOGS --env-file $DIR/backend.env "$IMAGE"

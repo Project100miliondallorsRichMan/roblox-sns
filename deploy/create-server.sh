@@ -67,7 +67,7 @@ done
 [ "$RESOLVED" = "$IP" ] || { echo "DNS가 ${IP}를 가리키지 않습니다" >&2; exit 1; }
 
 run_on_server "$ID" "docker run -d --name caddy --network app --restart unless-stopped \
-  --log-opt max-size=10m --log-opt max-file=3 -p 80:80 -p 443:443 \
+  --memory=128m --log-opt max-size=10m --log-opt max-file=3 -p 80:80 -p 443:443 \
   -v /opt/roblox-sns/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy-data:/data caddy:2-alpine"
 
 for _ in $(seq 60); do
