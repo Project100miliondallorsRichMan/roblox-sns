@@ -107,30 +107,30 @@
 - [x] draft PR의 백엔드를 모두 합쳐 실제로 실행하고 글 작성, 쿨타임, 팔로우, 프로필, 팔로잉 피드, 검색, 관리자 로그인, 유저 정지, 글 삭제와 백업 복구를 HTTP로 확인했다(2026-12-23)
 - [x] 임시 서버에서 여러 유저로 1~3단계 API를 시험했다(2026-12-24). 확인 462개를 통과했고 문제 13개(중간 1, 낮음 12)를 찾았다. 6개는 #189, #190, #192로 고쳤다. 나머지는 비밀키가 있어야 하거나 실제로 생기기 어려워 고치지 않았다
 - [x] Studio에서 저장 중 표시, 공유 제한, 백엔드 장애, 요청 횟수, 폭 390·700·1280을 확인했다(2026-12-24). 누르지 않은 글이 지워지던 문제는 #188로 고쳤다. 삭제를 연속으로 누르면 다음 글까지 지워지는 문제는 #191로 고쳤다
+- [x] 화면별 UI를 `roblox/ui/*.rbxm`으로 저장소에 넣었다(#187). 이제 게임 파일이 아니라 이 파일이 원본이다
+- [x] 알림 저장(#196), 새 글 확인과 배지(#198, #199), 알림 목록(#200, #201), 알림 UI(#204) 머지. Studio에서 가짜 백엔드로 PC 크기와 iPhone XR 크기의 배지와 알림 화면을 확인했다(2026-12-24). 실제 백엔드로는 확인하지 않아 #53은 열어 둔다
+- [x] 데이터 삭제 웹훅 머지(#197). 비밀키 저장, 배포, Creator Hub 등록이 남아 #47은 열어 둔다. 절차는 `docs/ERASURE.md`에 있다
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
-0. `main`을 AWS에 배포하고 비공개 테스트 게임을 다시 게시한다. 지금 서버와 게임은 `main`보다 오래된 버전이라 누르지 않은 글이 지워지는 문제가 남아 있다. 배포하기 전에 `docs/deploy.md`대로 `ERASURE_WEBHOOK_SECRET`을 저장하고 서버의 `deploy.sh`와 `Caddyfile`을 바꾼다. 하지 않으면 백엔드가 시작되지 않는다
+0. `main`을 AWS에 배포하고 비공개 테스트 게임을 다시 게시한다. 지금 서버와 게임은 `main`보다 오래된 버전이라 누르지 않은 글이 지워지는 문제가 남아 있다. 배포하기 전에 `docs/ERASURE.md`의 "웹훅 등록" 1번대로 `ERASURE_WEBHOOK_SECRET`을 저장하고 서버의 `deploy.sh`와 `Caddyfile`을 바꾼다. 하지 않으면 백엔드가 시작되지 않는다
 0. 포인트와 꾸미기 추천안(#60, #61)에서 정할 것 9가지를 세 명이 정한다. 문서에는 추천안으로 들어 있다. 목록은 PR #186에 있다
-1. 원본 게임 파일의 `App.Content.Feed`에 피드 UI를 넣는다(#34): `AllTab`과 `FollowingTab`(각각 `Indicator`), `List` 안에 `Template`(`Avatar`, `HandleButton`, 숨긴 `DeleteButton`, `Body.Caption`, 숨긴 `Body.Outfit`)과 `MoreButton`. `Body.Outfit`에는 `Viewport`(안에 `WorldModel`), `Skeleton`, `FailedLabel`, `Caption`이 모두 있어야 한다. 오늘의 주제와 프로필 요약(#37)도 함께 넣는다: `Content.Feed.Topic`과 `Content.RightPanel.Topic`(각각 `TitleButton`, `JoinButton`), `Content.RightPanel.ProfileButton`(`Avatar`, `HandleLabel`, `CountLabel`). 만드는 Studio 스크립트는 yongtrol이 갖고 있다. 그다음 아이디를 눌러 프로필이 열리는지, 글을 쓰면 맨 위에 나오는지 실제 화면으로 확인한다
-2. 알림 화면(`App.Notifications`), 알림 버튼(`NotificationButton`), 새 게시물 버튼(`Content.Feed.NewPostsButton`)의 UI를 `roblox/ui/`에 넣는다(#53). 화면 코드는 이미 있고 UI가 없으면 동작하지 않는다. 다른 화면의 UI는 `roblox/ui/`에 있고 실제 휴대폰에서 확인하는 일이 남았다(#36, #38, #70)
-   - 좋아요, 댓글, 차단과 신고 UI(#35, #52)도 함께 옮긴다. minstouch의 `roblox-sns-2026-12-24-safety.rbxl`에 있다. 스크립트는 확인용으로 고친 것이라 옮기지 않는다
-     - 피드 `List.Template`에 `Reactions`(`LikeButton`, `CommentButton`, `NoticeLabel`)와 숨긴 `MenuButton`, `Profile`에 숨긴 `MenuButton`
-     - `Comments`: `CloseButton`, `List`(`Template`(`Avatar`, `HandleButton`, `ContentLabel`, `DeleteButton`, 숨긴 `MenuButton`), `MoreButton`), `Input`, `SubmitButton`, `ErrorLabel`
-     - `SafetyMenu`(화면을 덮는 `TextButton`)의 `Panel`(`TextButton`): `TitleLabel`, `ReportButton`, `BlockButton`, `Reasons`(버튼 이름이 신고 사유), `NoticeLabel`, `CloseButton`
+1. 배포한 뒤 비공개 테스트 게임에서 계정 2개로 알림을 확인한다(#53, #49): 좋아요, 댓글, 팔로우 알림이 오는지, 다시 열면 읽음으로 바뀌는지, `새 게시물` 버튼이 전체 탭에만 나오는지
+2. 배포한 뒤 `docs/ERASURE.md`대로 Creator Hub에 데이터 삭제 웹훅을 등록하고 Test Response를 확인한다(#47)
 3. 다른 기능을 기다리는 작업
    - 신고, 알림, 데이터 삭제 형식(#40): 형식은 머지했다. 차단을 해제할 화면, 삭제 요청 확인 담당, 정지된 유저의 재가입을 팀이 정한다
 4. 비공개 테스트 게임에 팀원을 초대해 계정 2개 이상으로 확인한다(#12, #39). 초대하려면 게임 소유 계정과 팀원이 로블록스 친구여야 한다
 5. AWS 관리자 웹에서 로그인해 데일리 주제를 등록하고 신고를 처리해 본다(#39, #50, #54)
 6. #11 코디 렌더링 성능 측정 후 `outfit` 형식 확정
-7. 게임을 올린 뒤 실제 휴대폰에서 한 번에 확인: 세로 고정(#9), 키보드가 입력칸을 가리는지(#10, 댓글 포함), 코디 FPS·메모리·로딩(#11), 좋아요·댓글·차단·신고 버튼 터치
+7. 게임을 올린 뒤 실제 휴대폰에서 한 번에 확인: 세로 고정(#9), 키보드가 입력칸을 가리는지(#10, 댓글 포함), 코디 FPS·메모리·로딩(#11), 좋아요·댓글·차단·신고·알림 버튼 터치, 화면별 배치(#36, #38, #53, #70)
 
 ## 주의
+- `.rbxm`은 바이너리라 충돌하면 한쪽을 버려야 한다. 두 사람이 같은 화면 파일을 동시에 고치지 않고, 고치기 전에 `main`을 새로 받는다
 - 덮는 화면을 닫은 뒤 0.5초 동안 피드와 하단 탭바를 누를 수 없다(#193). 0.6~0.7초 간격으로 두 번 누르면 뒤의 탭이 눌리는 것은 알고 남겨 뒀다
 - Studio에서 플레이할 때마다 콘솔에 에셋 `203785492` 오류가 3번 나온다. 원인은 찾지 못했다
 - `SafetyMenu`에서 "신고하기"를 빠르게 두 번 누르면 같은 자리에 나타난 사유가 눌려 신고가 바로 저장된다. 로컬 백엔드에서 재현했다(2026-12-24, `SPAM`으로 저장됨). 유저가 신고를 취소할 방법이 없으므로 고쳐야 한다
 - PC 우측 패널의 프로필 요약(`Summary.luau`)은 접속할 때 한 번만 불러온다. 팔로우하거나 아이디를 바꿔도 다시 접속할 때까지 그대로다
-- `main`의 마지막 마이그레이션은 V9다. 새 마이그레이션은 V10부터 쓰고, 머지 직전에 번호가 겹치지 않는지 다시 확인한다
+- `main`의 마지막 마이그레이션은 V10이다. 새 마이그레이션은 V11부터 쓰고, 머지 직전에 번호가 겹치지 않는지 다시 확인한다
 - 기준 브랜치가 `main`이 아닌 PR은 ready로 바꾸지 않는다. CI가 앞 PR의 브랜치에 자동 머지한다
 - 로블록스의 내 아바타 창(Self View)은 `SetCoreGuiEnabled`로 꺼지지 않아 폰에서 "전체" 탭을 가린다. 유저가 X로 닫을 수 있다. 게시할 때 게임 설정에서 카메라를 끄고 사라지는지 확인한다
 - `TextButton` 안의 `Frame`은 `Active`를 켜도 클릭이 부모 버튼까지 전달된다. `SafetyMenu.Panel`은 `TextButton`이어야 안쪽을 눌러도 닫히지 않는다
