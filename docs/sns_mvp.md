@@ -211,8 +211,9 @@
 ## 5. 로블록스 정책 필수 준수 사항
 
 1. **연령 등급:**
-   * 유저가 콘텐츠를 공유하는 게임(Media sharing)과 소셜 행아웃은 16세 이상만 이용할 수 있습니다. 이 프로젝트의 최종 분류는 콘텐츠 등급 설문과 심사로 정해집니다.
-   * 출시 전에 설문을 작성하고, 무한 스크롤(Continuous media feed)도 신고합니다. 기능이 바뀌어 답변이 달라지면 설문을 다시 제출합니다.
+   * 유저가 콘텐츠를 공유하는 게임(Media sharing)은 16세 이상만 이용할 수 있습니다. 이 프로젝트의 최종 분류는 콘텐츠 등급 설문과 심사로 정해집니다.
+   * 16세 이상 공개는 첫 질문에만 답해도 되지만, 출시할 때 전체 설문을 제출하고 미디어 공유와 무한 스크롤(Continuous media feed)을 신고합니다. 답변과 순서는 [`RATING.md`](RATING.md)에 있습니다. 기능이 바뀌어 답변이 달라지면 설문을 다시 제출합니다.
+   * **위험:** 로블록스는 소셜·커뮤니케이션 앱을 지원하지 않는다고 안내합니다. 출시 전에 고객센터에 문의하고, 게임 설명은 데일리 주제에 맞춘 코디 참여를 중심으로 씁니다.
    * `PolicyService:GetPolicyInfoForPlayerAsync()`의 `IsContentSharingAllowed`가 `false`인 유저에게는 공유 콘텐츠 기능을 제한합니다.
 2. **채팅 금지:**
    * 60초 이내에 대화를 주고받을 수 있는 기능은 채팅으로 분류되며 `TextChatService`를 사용해야 합니다. 1차와 2차 모두 채팅 기능을 만들지 않습니다.
@@ -235,7 +236,7 @@
 
 ### 참고 문서
 * [채팅 가이드라인](https://create.roblox.com/docs/en-us/chat/guidelines)
-* [콘텐츠 등급](https://create.roblox.com/docs/en-us/production/promotion/content-maturity)
+* [콘텐츠 등급](https://create.roblox.com/docs/en-us/production/promotion/content-ratings)
 * [16세 미만 공개 요건](https://create.roblox.com/docs/en-us/production/publishing/kids-and-select)
 * [RTBF](https://create.roblox.com/docs/en-us/production/publishing/RTBF-and-creators)
 * [Creator Rewards](https://create.roblox.com/docs/en-us/creator-rewards)
