@@ -64,7 +64,7 @@
 - 피드는 화면에 보이는 카드와 위아래 한 장씩만 만들고 카드 높이를 모두 같게 한다. 코디 모델은 화면 가운데에 가까운 글부터 하나씩, 최대 6개까지 만들고 벗어나면 바로 지운다 (#34)
   - 이유: 높이가 같으면 스크롤 위치만으로 보여 줄 글을 계산할 수 있다. 6개는 #11의 임시 기준이고, 저사양 폰에서 느리면 `OutfitLoader.luau`의 `MAX_MODELS`를 줄인다
 - 새 화면(`App.Compose`, `App.Profile`, `App.ProfileEdit`, `App.UserList`)이 없으면 화면 코드는 아무 일도 하지 않는다
-  - 이유: UI가 Git에 없어서, 화면을 아직 넣지 않은 팀원의 게임 파일이 멈추지 않게 한다
+  - 이유: 화면 코드를 UI보다 먼저 머지해도 게임이 멈추지 않는다
 - 신고 사유는 `INAPPROPRIATE`, `HARASSMENT`, `SPAM`, `PERSONAL_INFO`, `OTHER` 5개로 한다 (#42)
   - 이유: 사용자 결정(2026-12-23). 신고하는 유저가 고르기 쉽게 비슷한 사유를 합쳤다
 - 차단과 신고는 글, 댓글, 프로필이 메뉴 하나(`App.SafetyMenu`)를 함께 쓴다. 차단 해제는 이번 접속에서 차단한 유저만 된다 (#52)
@@ -105,14 +105,15 @@
 - [x] 댓글 작성과 삭제 연결(#162), 차단과 신고 서버 연결(#165), 댓글 화면(#169, #172), 차단과 신고 메뉴(#174~#176) 머지. Studio 복사본에서 예시 응답으로 좋아요, 댓글 작성과 쿨타임 안내와 삭제, 신고, 차단과 해제를 PC 크기로 눌러 확인했다(2026-12-24). 휴대폰 크기는 피드, 댓글, 메뉴의 배치만 봤다
 - [x] 공유가 제한된 유저(`canShareContent`가 `false`)는 핸들 설정 화면을 건너뛰고 피드를 본다(#10). Studio에서 제한 상태를 흉내 내 확인했다
 - [x] draft PR의 백엔드를 모두 합쳐 실제로 실행하고 글 작성, 쿨타임, 팔로우, 프로필, 팔로잉 피드, 검색, 관리자 로그인, 유저 정지, 글 삭제와 백업 복구를 HTTP로 확인했다(2026-12-23)
-- [x] 임시 서버에서 여러 유저로 1~3단계 API를 시험했다(2026-12-24). 확인 462개를 통과했고 문제 13개(중간 1, 낮음 12)를 찾았다. 6개는 #189, #190, #192로 고쳤고 머지를 기다린다. 나머지는 비밀키가 있어야 하거나 실제로 생기기 어려워 고치지 않았다
-- [x] Studio에서 저장 중 표시, 공유 제한, 백엔드 장애, 요청 횟수, 폭 390·700·1280을 확인했다(2026-12-24). 누르지 않은 글이 지워지던 문제는 #188로 고쳤다. 삭제를 연속으로 누르면 다음 글까지 지워지는 문제는 #191이 머지되어야 고쳐진다
+- [x] 임시 서버에서 여러 유저로 1~3단계 API를 시험했다(2026-12-24). 확인 462개를 통과했고 문제 13개(중간 1, 낮음 12)를 찾았다. 6개는 #189, #190, #192로 고쳤다. 나머지는 비밀키가 있어야 하거나 실제로 생기기 어려워 고치지 않았다
+- [x] Studio에서 저장 중 표시, 공유 제한, 백엔드 장애, 요청 횟수, 폭 390·700·1280을 확인했다(2026-12-24). 누르지 않은 글이 지워지던 문제는 #188로 고쳤다. 삭제를 연속으로 누르면 다음 글까지 지워지는 문제는 #191로 고쳤다
 - [x] 2~5단계 이슈 등록 (#20~#72), 진행 상황은 GitHub Projects 2번 보드에서 관리
 
 ## 다음 작업
-0. draft PR을 사람이 확인하고 머지한다. #185(관리자 로그인 제한), #189(차단과 팔로우), #190(신고 처리), #191(연속 삭제), #192(오류 응답), #194(접속 장애 회복), #187(UI를 저장소에 넣기). #187은 머지하기 전에 각자 저장하지 않은 UI 작업을 파일로 저장한다. 머지한 뒤 AWS에 다시 배포하고 비공개 테스트 게임을 다시 게시한다. #186(포인트와 꾸미기 추천안)은 세 명이 정한 뒤 머지한다
+0. `main`을 AWS에 배포하고 비공개 테스트 게임을 다시 게시한다. 지금 서버와 게임은 `main`보다 오래된 버전이라 누르지 않은 글이 지워지는 문제가 남아 있다. 배포하기 전에 `docs/deploy.md`대로 `ERASURE_WEBHOOK_SECRET`을 저장하고 서버의 `deploy.sh`와 `Caddyfile`을 바꾼다. 하지 않으면 백엔드가 시작되지 않는다
+0. 포인트와 꾸미기 추천안(#60, #61)에서 정할 것 9가지를 세 명이 정한다. 문서에는 추천안으로 들어 있다. 목록은 PR #186에 있다
 1. 원본 게임 파일의 `App.Content.Feed`에 피드 UI를 넣는다(#34): `AllTab`과 `FollowingTab`(각각 `Indicator`), `List` 안에 `Template`(`Avatar`, `HandleButton`, 숨긴 `DeleteButton`, `Body.Caption`, 숨긴 `Body.Outfit`)과 `MoreButton`. `Body.Outfit`에는 `Viewport`(안에 `WorldModel`), `Skeleton`, `FailedLabel`, `Caption`이 모두 있어야 한다. 오늘의 주제와 프로필 요약(#37)도 함께 넣는다: `Content.Feed.Topic`과 `Content.RightPanel.Topic`(각각 `TitleButton`, `JoinButton`), `Content.RightPanel.ProfileButton`(`Avatar`, `HandleLabel`, `CountLabel`). 만드는 Studio 스크립트는 yongtrol이 갖고 있다. 그다음 아이디를 눌러 프로필이 열리는지, 글을 쓰면 맨 위에 나오는지 실제 화면으로 확인한다
-2. Studio에서 새 화면의 UI를 만들고 PC와 모바일에서 확인한다(#36, #38, #70). 필요한 이름은 각 화면 코드의 `FindFirstChild`와 `screen.<이름>`에 있다. 좋아요, 댓글, 차단과 신고까지 이 UI가 모두 들어 있는 확인용 파일 `roblox-sns-check-10.rbxl`과 만드는 스크립트는 MICcall2004가 갖고 있다
+2. 알림 화면(`App.Notifications`), 알림 버튼(`NotificationButton`), 새 게시물 버튼(`Content.Feed.NewPostsButton`)의 UI를 `roblox/ui/`에 넣는다(#53). 화면 코드는 이미 있고 UI가 없으면 동작하지 않는다. 다른 화면의 UI는 `roblox/ui/`에 있고 실제 휴대폰에서 확인하는 일이 남았다(#36, #38, #70)
    - 좋아요, 댓글, 차단과 신고 UI(#35, #52)도 함께 옮긴다. minstouch의 `roblox-sns-2026-12-24-safety.rbxl`에 있다. 스크립트는 확인용으로 고친 것이라 옮기지 않는다
      - 피드 `List.Template`에 `Reactions`(`LikeButton`, `CommentButton`, `NoticeLabel`)와 숨긴 `MenuButton`, `Profile`에 숨긴 `MenuButton`
      - `Comments`: `CloseButton`, `List`(`Template`(`Avatar`, `HandleButton`, `ContentLabel`, `DeleteButton`, 숨긴 `MenuButton`), `MoreButton`), `Input`, `SubmitButton`, `ErrorLabel`
