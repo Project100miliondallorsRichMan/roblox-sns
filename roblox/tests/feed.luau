@@ -230,6 +230,59 @@ tests["잘못된 값, 등록 전 유저, 처리 중인 유저, 나간 유저는 
 	assert(#state.paths == 1 and next(state.feed.allowedAt) == nil and next(state.feed.loading) == nil)
 end
 
+tests["가장 최근 글 번호가 커졌을 때만 알리고 실패하거나 작아져도 기준을 유지한다"] = function()
+	for _, case in {
+		{ first = 101, posted = 102 },
+		{ first = nil, posted = 1 },
+	} do
+		local state = setup()
+		local result
+		state.respond = function(path, userId)
+			assert(path == "/api/posts/latest-id?tab=ALL" and userId == 0, path)
+			return result
+		end
+		local function check(latestId)
+			result = { ok = true, data = { latestId = latestId } }
+			return state.feed:checkLatest()
+		end
+
+		result = { ok = false, code = "SERVER_ERROR" }
+		assert(state.feed:checkLatest() == nil)
+		assert(check(case.first) == nil and check(case.first) == nil)
+		result = { ok = false, code = "SERVER_ERROR" }
+		assert(state.feed:checkLatest() == nil)
+		assert(check(case.posted) == case.posted and check(case.posted) == nil)
+		assert(check(nil) == nil and check(case.posted) == nil)
+		assert(check(case.posted + 1) == case.posted + 1)
+	end
+end
+
+tests["새 글을 찾으면 전체 피드의 첫 페이지만 다시 조회한다"] = function()
+	local state = setup()
+	local latestId = 101
+	local respond = state.respond
+	state.respond = function(path, userId)
+		if path == "/api/posts/latest-id?tab=ALL" then
+			return { ok = true, data = { latestId = latestId } }
+		end
+		return respond(path, userId)
+	end
+	local function countLoads(value)
+		local before = #state.paths
+		assert(state.feed:page(PLAYER, value).ok)
+		return #state.paths - before
+	end
+	local first, second, topic = { tab = "ALL" }, { tab = "ALL", cursor = 92 }, { tab = "ALL", topicId = 7 }
+	state.feed:checkLatest()
+	assert(countLoads(first) == 1 and countLoads(second) == 1 and countLoads(topic) == 1)
+
+	state.feed:checkLatest()
+	assert(countLoads(first) == 0)
+	latestId = 102
+	assert(state.feed:checkLatest() == 102)
+	assert(countLoads(first) == 1 and countLoads(second) == 0 and countLoads(topic) == 0)
+end
+
 for name, test in tests do
 	test()
 	print(`통과: {name}`)
