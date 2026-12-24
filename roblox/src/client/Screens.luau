@@ -3,7 +3,7 @@
 local REOPEN_DELAY_SECONDS = 0.5
 
 local Screens = {
-	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments" },
+	NAMES = { "Compose", "Profile", "ProfileEdit", "UserList", "Comments", "Notifications" },
 }
 
 function Screens.show(app: Instance, name: string): ()
