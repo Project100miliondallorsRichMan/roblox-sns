@@ -136,6 +136,49 @@ tests["잘못된 값과 등록이 안 된 유저는 백엔드를 부르지 않�
 	assert(#state.requests == 0)
 end
 
+tests["차단 목록은 숨길 유저여도 거르지 않고 조회할 때마다 백엔드를 부른다"] = function()
+	local state = setup()
+	local users = { { userId = 50, handle = "minsu_01" } }
+	state.respond = function()
+		return { ok = true, data = { users = users, nextCursor = 31 } }
+	end
+	local first = state.safety:list(PLAYER)
+	assert(first.ok and first.data.nextCursor == 31)
+	assert(#first.data.users == 1 and first.data.users[1].userId == 50)
+	users = {}
+	local second = state.safety:list(PLAYER)
+	assert(second.ok and #second.data.users == 0)
+	assert(#state.requests == 2)
+	for _, request in state.requests do
+		assert(request.method == "GET" and request.path == "/api/users/me/blocks" and request.userId == 7)
+		assert(request.body == nil and request.canWait == true)
+	end
+end
+
+tests["차단 목록은 올바른 cursor만 경로에 붙이고 등록이 안 된 유저는 거부한다"] = function()
+	local state = setup()
+	assert(state.safety:list(PLAYER, 2 ^ 53).ok)
+	assert(state.requests[1].path == "/api/users/me/blocks?cursor=9007199254740992")
+	for _, cursor in INVALID_IDS do
+		expectCode(state.safety:list(PLAYER, cursor), "SERVER_ERROR")
+	end
+	state.sessions[7] = nil
+	expectCode(state.safety:list(PLAYER), "SERVER_ERROR")
+	assert(#state.requests == 1)
+end
+
+tests["차단 목록은 유저마다 하나씩만 조회한다"] = function()
+	local state = setup()
+	local paused = startPaused(state, function()
+		return state.safety:list(PLAYER)
+	end)
+	expectCode(state.safety:list(PLAYER), "SERVER_ERROR")
+	assert(state.safety:list(OTHER_PLAYER).ok)
+	assert(#state.requests == 2)
+	assert(coroutine.resume(paused.thread) and paused.result.ok)
+	assert(state.safety:list(PLAYER).ok)
+end
+
 tests["신고는 정해진 대상과 이유를 받아 필요한 세 값만 보낸다"] = function()
 	local state = setup()
 	for _, targetType in { "POST", "COMMENT", "USER" } do
@@ -197,6 +240,9 @@ tests["나간 유저의 처리 중 상태를 지운다"] = function()
 	for _, action in {
 		function()
 			return state.safety:block(PLAYER, 8, true)
+		end,
+		function()
+			return state.safety:list(PLAYER)
 		end,
 		function()
 			return state.safety:report(PLAYER, REPORT)

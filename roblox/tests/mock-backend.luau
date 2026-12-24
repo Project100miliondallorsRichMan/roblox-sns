@@ -86,6 +86,14 @@ tests["검색과 팔로우 목록은 userId와 handle을 가진 유저를 돌려
 	end
 end
 
+tests["차단 목록은 userId와 handle을 가진 유저를 돌려준다"] = function()
+	for _, path in { "/api/users/me/blocks", "/api/users/me/blocks?cursor=5" } do
+		local data = expectData("GET", path)
+		assert(#data.users == 1 and data.nextCursor == nil, path)
+		expectFields(data.users[1], { userId = 123, handle = "minsu_01" })
+	end
+end
+
 tests["차단은 상대가 든 목록을, 해제는 빈 목록을 돌려준다"] = function()
 	local blocked = expectData("PUT", "/api/users/123/block").hiddenUserIds
 	assert(#blocked == 1 and blocked[1] == 123)
