@@ -44,6 +44,7 @@ deploy/delete-server.sh
 | `DB_USERNAME` | `roblox_sns`. `deploy.sh`가 설정한다 |
 | `DB_PASSWORD` | Parameter Store `/roblox-sns/dev/DB_PASSWORD` |
 | `SERVER_SECRET` | Parameter Store `/roblox-sns/dev/SERVER_SECRET`. Roblox Secrets Store에도 `server_secret`으로 같은 값을 넣는다 |
+| `ERASURE_WEBHOOK_SECRET` | Parameter Store `/roblox-sns/dev/ERASURE_WEBHOOK_SECRET`. Creator Hub의 데이터 삭제 웹훅에도 같은 값을 넣는다 |
 
 - 하나라도 없으면 백엔드가 시작되지 않는다. 비밀값은 Git과 이미지에 넣지 않는다.
 - DB가 같은 호스트의 Docker 네트워크에 있으므로 `DB_URL`에 `sslmode`를 쓰지 않는다.

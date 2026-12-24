@@ -8,8 +8,9 @@ LOGS="--log-opt max-size=10m --log-opt max-file=3"
 secret() { aws ssm get-parameter --region $REGION --with-decryption --name "/roblox-sns/dev/$1" --query Parameter.Value --output text; }
 DB_PASSWORD=$(secret DB_PASSWORD)
 SERVER_SECRET=$(secret SERVER_SECRET)
+ERASURE_WEBHOOK_SECRET=$(secret ERASURE_WEBHOOK_SECRET)
 printf 'POSTGRES_DB=roblox_sns\nPOSTGRES_USER=roblox_sns\nPOSTGRES_PASSWORD=%s\n' "$DB_PASSWORD" > $DIR/db.env
-printf 'DB_URL=jdbc:postgresql://db:5432/roblox_sns\nDB_USERNAME=roblox_sns\nDB_PASSWORD=%s\nSERVER_SECRET=%s\n' "$DB_PASSWORD" "$SERVER_SECRET" > $DIR/backend.env
+printf 'DB_URL=jdbc:postgresql://db:5432/roblox_sns\nDB_USERNAME=roblox_sns\nDB_PASSWORD=%s\nSERVER_SECRET=%s\nERASURE_WEBHOOK_SECRET=%s\n' "$DB_PASSWORD" "$SERVER_SECRET" "$ERASURE_WEBHOOK_SECRET" > $DIR/backend.env
 aws ecr get-login-password --region $REGION | docker login -u AWS --password-stdin "${IMAGE%%/*}" >/dev/null 2>&1
 docker pull -q "$IMAGE"
 docker logout "${IMAGE%%/*}" >/dev/null
