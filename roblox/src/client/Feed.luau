@@ -8,6 +8,7 @@ local FeedState = require(script.Parent.FeedState)
 local LikeState = require(script.Parent.LikeState)
 local OutfitLoader = require(script.Parent.OutfitLoader)
 local OutfitView = require(script.Parent.OutfitView)
+local Skeleton = require(script.Parent.Skeleton)
 
 local REMOTE_TIMEOUT_SECONDS = 5
 local NEW_POSTS_MARGIN = UDim.new(0, 8)
@@ -49,6 +50,7 @@ function Feed.start(
 	local moreButton = list.MoreButton
 	local newPostsButton = screen:FindFirstChild("NewPostsButton")
 	local cards: { [any]: any } = {}
+	local skeletons: { any } = {}
 	local canShowOutfits = list.Template.Body:FindFirstChild("Outfit") ~= nil
 	local hasReactions = list.Template:FindFirstChild("Reactions") ~= nil
 	local state: any
@@ -184,6 +186,29 @@ function Feed.start(
 		return last
 	end
 
+	local function createSkeleton(): any
+		local card = list.Template:Clone()
+		card.BackgroundTransparency = 1
+		Skeleton.blank(card)
+		Skeleton.pulse(card)
+		card.Visible = true
+		card.Parent = list
+		return card
+	end
+
+	local function renderSkeletons(count: number, width: number, cardHeight: number)
+		while #skeletons > count do
+			table.remove(skeletons):Destroy()
+		end
+		while #skeletons < count do
+			table.insert(skeletons, createSkeleton())
+		end
+		for index, card in skeletons do
+			card.Size = UDim2.fromOffset(width, cardHeight)
+			card.Position = UDim2.fromOffset(0, (index - 1) * cardHeight)
+		end
+	end
+
 	function render()
 		for name, tab in tabs do
 			tab.Indicator.Visible = name == state.tab and not state.topicId
@@ -200,17 +225,21 @@ function Feed.start(
 		local size = list.Template.Size
 		local cardHeight = width * size.Y.Scale + size.Y.Offset
 		local isEmpty = state.isLoaded and count == 0 and not state.nextCursor
+		local isFirstLoading = state.loading and count == 0
 
 		moreButton.Text = if state.loading
 			then "불러오는 중..."
 			elseif state.errorCode then Errors.messageFor(state.errorCode)
 			elseif isEmpty then if state.topicId then EMPTY_TOPIC_MESSAGE else EMPTY_MESSAGES[state.tab]
 			else "더 보기"
-		moreButton.Visible = state.loading or state.errorCode ~= nil or state.nextCursor ~= nil or isEmpty
+		moreButton.Visible = not isFirstLoading
+			and (state.loading or state.errorCode ~= nil or state.nextCursor ~= nil or isEmpty)
 		moreButton.Interactable = not state.loading and not isEmpty
 		moreButton.Position = UDim2.fromOffset(0, count * cardHeight)
 		list.CanvasSize = UDim2.fromOffset(0, count * cardHeight + moreButton.Size.Y.Offset)
 
+		local skeletonCount = if isFirstLoading then Skeleton.count(list.AbsoluteWindowSize.Y, cardHeight) else 0
+		renderSkeletons(skeletonCount, width, cardHeight)
 		local last = renderCards(width, cardHeight)
 		local canLoad = state.canLoadEndlessly and state.nextCursor and not state.loading and not state.errorCode
 		if canLoad and last >= count then
