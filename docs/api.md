@@ -356,6 +356,7 @@
 - `reason`: 값은 [신고 API의 `reason`](#신고와-알림)과 같습니다.
 - `status`: `OPEN`, `ACCEPTED`, `DISMISSED`. `PATCH`로는 `ACCEPTED`와 `DISMISSED`만 보냅니다.
 - `PATCH`는 같은 대상의 열린 신고를 함께 처리합니다. 이미 처리한 신고는 바꾸지 않고 성공으로 응답합니다.
+- `DISMISSED`로 처리하면 게시물이나 댓글의 숨김도 함께 해제합니다. 이미 처리한 신고를 다시 보내면 숨김 상태를 바꾸지 않습니다.
 - `OPEN`인 신고만 자동 숨김의 누적 수에 셉니다.
 - `createdAt`: 초 단위 Unix 시각입니다.
 - `targetText`는 신고 대상의 글이고, `targetHidden`은 신고 대상이 숨김 상태인지입니다. 숨김 글과 숨김 댓글의 신고도 보냅니다.
