@@ -67,7 +67,7 @@ docker run --rm --network app --env-file /opt/roblox-sns/backend.env <이미지>
 
 ## 백업
 
-- systemd 타이머 `roblox-sns-backup.timer`가 매일 18:00 UTC(한국 시간 03:00)에 `pg_dump` 결과를 S3 `roblox-sns-dev-backup-693108318194`에 올린다. 서버가 켜져 있을 때만 동작한다.
+- systemd 타이머 `roblox-sns-backup.timer`가 6시간마다(00, 06, 12, 18시 UTC) `pg_dump` 결과를 S3 `roblox-sns-dev-backup-693108318194`에 올린다. 서버가 켜져 있을 때만 동작한다.
 - 백업은 7일 뒤 삭제한다. 탈퇴 유저의 데이터도 그때까지 백업에 남는다(`sns_mvp.md` 5절 삭제 정책). 복원한 뒤에는 [`ERASURE.md`](ERASURE.md#백업을-복원한-뒤)대로 다시 지운다.
 - **서버가 고장 나면 마지막 백업 이후의 데이터는 사라진다.**
 
@@ -108,13 +108,11 @@ RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정
 - [x] 재생성 스크립트를 실제 AWS에서 끝까지 실행하고, 옛 백업 복원과 V9 적용, 비밀키를 넣은 호출의 응답을 확인 (2026-12-24)
 - [x] 비공개 테스트 게임의 Roblox Secrets Store에 `server_secret`을 등록하고(도메인은 `roblox-sns-dev.duckdns.org`로 제한) 실제 Roblox에서 접속해 유저, 글, 좋아요, 댓글이 AWS DB에 저장됨 (2026-12-24). 출시할 게임의 소유 계정은 아직 정하지 않았다
 - [x] 백엔드 주소 선택(`BackendTarget.luau`, #100). Studio는 로컬 비밀키가 있으면 localhost, 없으면 예시 응답을 쓰고, 실제 게임은 AWS를 쓴다
+- [x] 최신 `main`(`12552bd9160b`, Flyway V10) 배포 및 `/roblox-sns/dev/ERASURE_WEBHOOK_SECRET` 등록, 새 `deploy.sh`·`Caddyfile`(1MB 제한)·6시간 백업 타이머·컨테이너 메모리 상한(`db` 512MB, `backend` 1024MB/`-Xmx768m`, `caddy` 128MB) 적용, HTTPS 응답(`/api/users/sync` 401, `/webhooks/roblox/erasure` 401, `/admin-web/index.html` 200) 확인 (2026-12-24)
 
 ## 출시 전에 할 일
 
-- 1차 출시는 현재 EC2 1대 + Docker PostgreSQL + S3 백업 구성으로 시작한다. 출시 전에 아래 3가지를 보완한다.
-  - S3 백업 주기를 하루 1회에서 4~6시간 간격으로 줄여 장애 시 최대 데이터 유실 폭을 줄인다.
-  - `t4g.small`(RAM 2GB)에서 백엔드가 메모리를 다 써 DB가 함께 종료되지 않도록 JVM `-Xmx`와 컨테이너별 메모리 상한을 설정한다.
-  - Docker 컨테이너 로그 로테이션(`max-size`, `max-file`)을 설정해 20GB 디스크가 로그로 가득 차지 않게 한다.
+- 1차 출시는 현재 EC2 1대 + Docker PostgreSQL + S3 백업 구성으로 시작한다. 6시간 백업 주기, 컨테이너별 메모리 상한(`db` 512MB, `backend` 1024MB/`-Xmx768m`, `caddy` 128MB), Docker 로그 로테이션(`10m` x 3)은 적용했다.
 - 구매한 도메인으로 바꾼다.
 
 ## 유저 증가 후 검토할 일
