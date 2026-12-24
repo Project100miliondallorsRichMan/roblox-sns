@@ -13,9 +13,12 @@ class CommentService {
 
 	private final CommentRepository comments;
 
-	CommentService(UserRepository users, CommentRepository comments) {
+	private final NotificationRepository notifications;
+
+	CommentService(UserRepository users, CommentRepository comments, NotificationRepository notifications) {
 		this.users = users;
 		this.comments = comments;
+		this.notifications = notifications;
 	}
 
 	@Transactional
@@ -32,6 +35,7 @@ class CommentService {
 		Comment comment = comments.insert(postId, userId, author.handle(), content);
 		comments.refreshCount(postId);
 		users.startTextCooldown(userId);
+		notifications.create(postAuthorId, userId, "COMMENT", postId);
 		return comment;
 	}
 

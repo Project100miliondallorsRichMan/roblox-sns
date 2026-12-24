@@ -15,6 +15,15 @@ class NotificationRepository {
 		this.jdbc = jdbc;
 	}
 
+	void create(long recipientId, long actorId, String type, Long postId) {
+		if (recipientId != actorId) {
+			jdbc.update("""
+					INSERT INTO notifications (recipient_id, actor_id, type, post_id) VALUES (?, ?, ?, ?)
+					ON CONFLICT DO NOTHING
+					""", recipientId, actorId, type, postId);
+		}
+	}
+
 	List<Notification> find(long userId, long beforeId, int count) {
 		return jdbc.query("""
 				SELECT n.*, u.handle, p.caption FROM notifications n

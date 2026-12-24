@@ -11,9 +11,12 @@ class FollowService {
 
 	private final BlockRepository blocks;
 
-	FollowService(FollowRepository follows, BlockRepository blocks) {
+	private final NotificationRepository notifications;
+
+	FollowService(FollowRepository follows, BlockRepository blocks, NotificationRepository notifications) {
 		this.follows = follows;
 		this.blocks = blocks;
+		this.notifications = notifications;
 	}
 
 	@Transactional
@@ -24,6 +27,7 @@ class FollowService {
 			throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND");
 		}
 		follows.insert(followerId, followingId);
+		notifications.create(followingId, followerId, "FOLLOW", null);
 	}
 
 	void unfollow(long followerId, long followingId) {

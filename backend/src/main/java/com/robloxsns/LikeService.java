@@ -66,9 +66,16 @@ class LikeService {
 				), removed AS (
 				    DELETE FROM post_likes pl USING allowed a
 				    WHERE pl.post_id = a.post_id AND pl.user_id = a.user_id AND NOT a.liked
+				), added AS (
+				    INSERT INTO post_likes (post_id, user_id)
+				    SELECT post_id, user_id FROM allowed WHERE liked
+				    ON CONFLICT DO NOTHING
+				    RETURNING post_id, user_id
 				)
-				INSERT INTO post_likes (post_id, user_id)
-				SELECT post_id, user_id FROM allowed WHERE liked
+				INSERT INTO notifications (recipient_id, actor_id, type, post_id)
+				SELECT p.author_id, added.user_id, 'LIKE', p.id
+				FROM added JOIN posts p ON p.id = added.post_id
+				WHERE p.author_id <> added.user_id
 				ON CONFLICT DO NOTHING
 				""", userIds, postIds, likes.stream().map(LikeChange::liked).toArray(Boolean[]::new));
 	}
