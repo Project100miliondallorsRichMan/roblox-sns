@@ -3,6 +3,7 @@
 local Errors = require(script.Parent.Errors)
 
 local REMOTE_TIMEOUT_SECONDS = 5
+local BLOCK_SECONDS = 1
 
 export type Target = { type: "POST" | "COMMENT" | "USER", id: number, userId: number, handle: string }
 
@@ -22,6 +23,7 @@ function SafetyMenu.start(
 	local target: Target
 	local openCount = 0
 	local confirming = false
+	local blockedUntil = 0
 
 	local function invoke(name: string, ...: any): any
 		local remote = remotes:WaitForChild(name, REMOTE_TIMEOUT_SECONDS) :: RemoteFunction?
@@ -115,10 +117,15 @@ function SafetyMenu.start(
 	panel.BlockButton.Activated:Connect(toggleBlock)
 	panel.ReportButton.Activated:Connect(function()
 		setReasonsVisible(true)
+		blockedUntil = os.clock() + BLOCK_SECONDS
 	end)
 	for _, button in panel.Reasons:GetChildren() do
 		if button:IsA("GuiButton") then
 			button.Activated:Connect(function()
+				if os.clock() < blockedUntil then
+					blockedUntil = os.clock() + BLOCK_SECONDS
+					return
+				end
 				report(button.Name)
 			end)
 		end
