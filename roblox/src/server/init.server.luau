@@ -10,6 +10,7 @@ local Feed = require(script.Feed)
 local Handle = require(script.Handle)
 local LikeStatus = require(script.LikeStatus)
 local Likes = require(script.Likes)
+local Notifications = require(script.Notifications)
 local Outfit = require(script.Outfit)
 local Policy = require(script.Policy)
 local Posts = require(script.Posts)
@@ -20,6 +21,7 @@ local TextSubmission = require(script.TextSubmission)
 local UserLists = require(script.UserLists)
 
 local LIKE_FLUSH_SECONDS = 5
+local LATEST_CHECK_SECONDS = 25
 
 local registration = Registration.new({
 	sync = function(player: Player)
@@ -151,6 +153,13 @@ local comments = Comments.new({
 })
 
 local safety = Safety.new({
+	get = function(userId: number)
+		return registration:get(userId)
+	end,
+	request = Backend.request,
+})
+
+local notifications = Notifications.new({
 	get = function(userId: number)
 		return registration:get(userId)
 	end,
@@ -293,6 +302,27 @@ report.OnServerInvoke = function(player: Player, value: any)
 end
 report.Parent = remotes
 
+local getNotifications = Instance.new("RemoteFunction")
+getNotifications.Name = "GetNotifications"
+getNotifications.OnServerInvoke = function(player: Player, cursor: any)
+	local result = notifications:list(player, cursor)
+	local data = result.data or {}
+	return { ok = result.ok, notifications = data.notifications, nextCursor = data.nextCursor, code = result.code }
+end
+getNotifications.Parent = remotes
+
+local readNotifications = Instance.new("RemoteFunction")
+readNotifications.Name = "ReadNotifications"
+readNotifications.OnServerInvoke = function(player: Player, lastId: any)
+	local result = notifications:markRead(player, lastId)
+	return { ok = result.ok, code = result.code }
+end
+readNotifications.Parent = remotes
+
+local newPosts = Instance.new("RemoteEvent")
+newPosts.Name = "NewPosts"
+newPosts.Parent = remotes
+
 for name, load in {
 	SearchUsers = userLists.search,
 	GetFollowers = userLists.followers,
@@ -326,6 +356,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	feed:remove(player.UserId)
 	comments:remove(player.UserId)
 	safety:remove(player.UserId)
+	notifications:remove(player.UserId)
 end)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
@@ -333,6 +364,15 @@ end
 
 game:BindToClose(function()
 	likes:close()
+end)
+task.spawn(function()
+	while true do
+		local latestId = feed:checkLatest()
+		if latestId then
+			newPosts:FireAllClients(latestId)
+		end
+		task.wait(LATEST_CHECK_SECONDS)
+	end
 end)
 while true do
 	task.wait(LIKE_FLUSH_SECONDS)

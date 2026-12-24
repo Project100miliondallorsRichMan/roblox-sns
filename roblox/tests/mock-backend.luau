@@ -97,7 +97,15 @@ tests["좋아요 조회는 좋아요한 글이 없는 목록을 돌려준다"] =
 	assert(type(data.liked) == "table" and #data.liked == 0)
 end
 
-tests["삭제와 팔로우와 좋아요 전송과 신고만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
+tests["알림은 약속한 형식의 예시를, 최근 글 번호는 늘 같은 값을 돌려준다"] = function()
+	local data = expectData("GET", "/api/notifications?cursor=90")
+	assert(#data.notifications == 1 and data.nextCursor == nil)
+	expectFields(data.notifications[1], { id = 88, type = "LIKE", actorId = 123, postId = 101, read = false })
+	assert(type(data.notifications[1].actorHandle) == "string" and type(data.notifications[1].createdAt) == "number")
+	expectFields(expectData("GET", "/api/posts/latest-id?tab=ALL"), { latestId = 101 })
+end
+
+tests["삭제와 팔로우와 좋아요 전송과 신고와 알림 읽음만 빈 값으로 성공하고 모르는 경로는 실패한다"] = function()
 	for _, request in {
 		{ "DELETE", "/api/posts/101" },
 		{ "DELETE", "/api/comments/55" },
@@ -105,6 +113,7 @@ tests["삭제와 팔로우와 좋아요 전송과 신고만 빈 값으로 성공
 		{ "DELETE", "/api/users/123/follow" },
 		{ "POST", "/api/likes/batch" },
 		{ "POST", "/api/reports" },
+		{ "POST", "/api/notifications/read" },
 	} do
 		assert(next(expectData(request[1], request[2])) == nil)
 	end

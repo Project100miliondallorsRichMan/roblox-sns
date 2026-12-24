@@ -3,6 +3,8 @@ local Requests = require("./Requests")
 
 local CACHE_SECONDS = 25
 local FAILURE_CACHE_SECONDS = 2
+local FIRST_PAGE_PATH = "/api/posts?tab=ALL"
+local LATEST_ID_PATH = "/api/posts/latest-id?tab=ALL"
 local FETCH_INTERVAL_SECONDS = 2
 local POLL_SECONDS = 0.1
 
@@ -130,6 +132,21 @@ function Feed.topic(self: any, player: Player): Result
 	return Requests.runExclusive(self.loadingTopic, player.UserId, function()
 		return loadShared(self, "/api/topics/today")
 	end)
+end
+
+function Feed.checkLatest(self: any): number?
+	local result = fetch(self.deps, LATEST_ID_PATH, 0)
+	if not result.ok then
+		return nil
+	end
+	local latestId = result.data.latestId or 0
+	local previousId = self.latestId or latestId
+	self.latestId = math.max(previousId, latestId)
+	if latestId <= previousId then
+		return nil
+	end
+	self.entries[FIRST_PAGE_PATH] = nil
+	return latestId
 end
 
 function Feed.remove(self: any, userId: number)

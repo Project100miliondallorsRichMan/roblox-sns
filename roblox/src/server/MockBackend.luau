@@ -1,6 +1,7 @@
 --!strict
 local EXAMPLE_POST_ID = 101
 local EXAMPLE_COMMENT_ID = 55
+local EXAMPLE_NOTIFICATION_ID = 88
 local EXAMPLE_USER_ID = 123
 local EXAMPLE_HANDLE = "minsu_01"
 
@@ -34,6 +35,19 @@ local function createComment(userId: number, content: string)
 	}
 end
 
+local function createNotification()
+	return {
+		id = EXAMPLE_NOTIFICATION_ID,
+		type = "LIKE",
+		actorId = EXAMPLE_USER_ID,
+		actorHandle = EXAMPLE_HANDLE,
+		postId = EXAMPLE_POST_ID,
+		postCaption = "오늘은 초록",
+		read = false,
+		createdAt = os.time(),
+	}
+end
+
 local function createProfile(handle: string)
 	return {
 		userId = EXAMPLE_USER_ID,
@@ -63,6 +77,12 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 		local example = { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록", topicId = 7 }
 		return { ok = true, data = { posts = { createPost(EXAMPLE_USER_ID, example) } } }
 	end
+	if route == "GET /api/posts/latest-id" then
+		return { ok = true, data = { latestId = EXAMPLE_POST_ID } }
+	end
+	if route == "GET /api/notifications" then
+		return { ok = true, data = { notifications = { createNotification() } } }
+	end
 	if string.match(route, "^GET /api/posts/%d+/comments$") then
 		return { ok = true, data = { comments = { createComment(EXAMPLE_USER_ID, "예뻐요") } } }
 	end
@@ -78,6 +98,7 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	if
 		route == "POST /api/likes/batch"
 		or route == "POST /api/reports"
+		or route == "POST /api/notifications/read"
 		or string.match(route, "^DELETE /api/posts/%d+$")
 		or string.match(route, "^DELETE /api/comments/%d+$")
 		or string.match(route, "^PUT /api/users/%d+/follow$")
