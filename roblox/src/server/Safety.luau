@@ -27,7 +27,7 @@ local function setHidden(session: Session?, userId: number, hidden: boolean)
 end
 
 function Safety.new(deps: Deps)
-	return setmetatable({ deps = deps, blocking = {}, reporting = {} }, Safety)
+	return setmetatable({ deps = deps, blocking = {}, listing = {}, reporting = {} }, Safety)
 end
 
 function Safety.block(self: any, player: Player, userId: any, blocked: any): Result
@@ -44,6 +44,17 @@ function Safety.block(self: any, player: Player, userId: any, blocked: any): Res
 			setHidden(deps.get(userId), player.UserId, hidden)
 		end
 		return result
+	end)
+end
+
+function Safety.list(self: any, player: Player, cursor: any): Result
+	local deps: Deps = self.deps
+	if not deps.get(player.UserId) or not (cursor == nil or Requests.isId(cursor)) then
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	return Requests.runExclusive(self.listing, player.UserId, function()
+		local query = if cursor then string.format("?cursor=%d", cursor) else ""
+		return deps.request("GET", "/api/users/me/blocks" .. query, player.UserId, nil, true)
 	end)
 end
 
@@ -69,6 +80,7 @@ end
 
 function Safety.remove(self: any, userId: number)
 	self.blocking[userId] = nil
+	self.listing[userId] = nil
 	self.reporting[userId] = nil
 end
 

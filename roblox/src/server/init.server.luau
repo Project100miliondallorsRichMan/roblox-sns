@@ -294,6 +294,15 @@ blockUser.OnServerInvoke = function(player: Player, userId: any, blocked: any)
 end
 blockUser.Parent = remotes
 
+local getBlocks = Instance.new("RemoteFunction")
+getBlocks.Name = "GetBlocks"
+getBlocks.OnServerInvoke = function(player: Player, cursor: any)
+	local result = safety:list(player, cursor)
+	local data = result.data or {}
+	return { ok = result.ok, users = data.users, nextCursor = data.nextCursor, code = result.code }
+end
+getBlocks.Parent = remotes
+
 local report = Instance.new("RemoteFunction")
 report.Name = "Report"
 report.OnServerInvoke = function(player: Player, value: any)

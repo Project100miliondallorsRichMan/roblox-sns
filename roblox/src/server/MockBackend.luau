@@ -115,6 +115,7 @@ function MockBackend.respond(method: string, path: string, userId: number, body:
 	end
 	if
 		route == "GET /api/users"
+		or route == "GET /api/users/me/blocks"
 		or string.match(route, "^GET /api/users/%d+/followers$")
 		or string.match(route, "^GET /api/users/%d+/following$")
 	then
