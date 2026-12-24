@@ -329,7 +329,7 @@
 | `GET /admin/reports` | 쿼리 `status=OPEN`, `cursor`, `limit`(기본 20) | 아래 신고 목록 |
 | `PATCH /admin/reports/{id}` | `{ "status": "ACCEPTED" }` | `{}` |
 
-- 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 5번 연속 틀리면 15분 동안 `LOGIN_LOCKED`를 보냅니다.
+- 로그인 정보가 틀리면 `INVALID_CREDENTIALS`를 보냅니다. 같은 IP에서 15분 안에 5번 틀리면 그 IP의 로그인 요청에 15분 동안 `LOGIN_LOCKED`를 보냅니다. 없는 아이디도 똑같이 세고, 로그인에 성공하면 횟수를 지웁니다.
 - `GET /admin/users/{handle}`의 `{handle}`에는 핸들이나 로블록스 이름 전체를 대소문자 구분 없이 넣습니다. 핸들이 같은 유저를 먼저 보내고, 없으면 로블록스 이름이 같은 유저를 보냅니다. 로블록스 이름이 같은 유저가 여럿이면 가장 최근에 만든 유저를 보냅니다.
 - 유저의 `status`는 `ACTIVE` 또는 `SUSPENDED`입니다.
 - `topicDate`는 UTC 날짜입니다. 이미 주제가 있는 날짜이면 `TOPIC_EXISTS`를 보냅니다.
@@ -452,7 +452,7 @@
 | `USER_NOT_FOUND` | 등록되지 않은 유저의 요청 | 404 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `UNAUTHORIZED` | 비밀키가 없거나 틀림, 관리자 세션이 없거나 만료됨, 웹훅 서명이 없거나 틀리거나 시간이 지남 | 401 | X, `SERVER_ERROR`로 바꿔 전달 |
 | `INVALID_CREDENTIALS` | 관리자 로그인 정보가 틀림 | 401 | X, 관리자 웹에만 전달 |
-| `LOGIN_LOCKED` | 관리자 로그인을 5번 연속 틀려 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
+| `LOGIN_LOCKED` | 같은 IP에서 관리자 로그인을 5번 틀려 그 IP가 15분 동안 잠김 | 429 | X, 관리자 웹에만 전달 |
 | `TOPIC_EXISTS` | 이미 주제가 있는 날짜 | 409 | X, 관리자 웹에만 전달 |
 | `SERVER_ERROR` | 백엔드 장애, 응답 없음, 필터링 호출 실패, 등록 전 요청, 너무 빠른 요청 | 500 | O |
 
