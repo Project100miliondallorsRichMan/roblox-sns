@@ -104,6 +104,8 @@ local function newBackend(clock: any)
 			return { id = latestId }
 		elseif route == "POST /api/likes/status" then
 			return { liked = {} }
+		elseif route == "POST /api/notifications/unread" then
+			return { userIds = {} }
 		elseif route == "GET /api/users" then
 			return { users = {} }
 		elseif route == "GET /api/notifications" then
@@ -138,7 +140,7 @@ local function newBackend(clock: any)
 	return backend
 end
 
-local function startServer(clock: any, request: Request)
+local function startServer(clock: any, request: Request, userIds: { number })
 	local registration = Registration.new({
 		sync = function(player)
 			return request("POST", "/api/users/sync", player.UserId)
@@ -186,6 +188,7 @@ local function startServer(clock: any, request: Request)
 	clock.spawn(function()
 		while true do
 			server.feed:checkLatest()
+			server.notifications:checkUnread(userIds)
 			clock.wait(LATEST_CHECK_SECONDS)
 		end
 	end)
@@ -291,7 +294,8 @@ local function simulate(playerCount: number, behavior: Behavior): Load
 	math.randomseed(1)
 	local clock = newClock()
 	local backend = newBackend(clock)
-	local server = startServer(clock, backend.request)
+	local userIds = {}
+	local server = startServer(clock, backend.request, userIds)
 	local lastUserId = 0
 
 	local function join(visitor: any)
@@ -299,6 +303,7 @@ local function simulate(playerCount: number, behavior: Behavior): Load
 		visitor.player = { UserId = lastUserId, Name = `player_{lastUserId}` }
 		visitor.posts = {}
 		visitor.cursor = nil
+		table.insert(userIds, lastUserId)
 		server.registration:ensure(visitor.player)
 		server.feed:topic(visitor.player)
 		showFeed(server, visitor, "ALL")
@@ -359,7 +364,7 @@ end
 local function openFeedTogether(tab: string)
 	local clock = newClock()
 	local backend = newBackend(clock)
-	local server = startServer(clock, backend.request)
+	local server = startServer(clock, backend.request, {})
 	for userId = 1, 100 do
 		clock.spawn(function()
 			local player = { UserId = userId, Name = `player_{userId}` }
@@ -373,11 +378,11 @@ end
 
 local tests = {}
 
-tests["아무 행동도 없으면 새 글 확인만 분당 3회 이하로 나간다"] = function()
-	local load = simulate(1, {})
-	assert(load.peak <= 3)
+tests["아무 행동도 없으면 몇 명이든 새 글과 읽지 않은 알림 확인만 분당 3회 이하씩 나간다"] = function()
+	local load = simulate(MAX_PLAYERS, {})
+	assert(load.peak <= 6, load.peak)
 	for kind in load.byPath do
-		assert(kind == "GET /api/posts/latest-id?tab=ALL", kind)
+		assert(kind == "GET /api/posts/latest-id?tab=ALL" or kind == "POST /api/notifications/unread", kind)
 	end
 end
 
