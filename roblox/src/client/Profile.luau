@@ -26,7 +26,8 @@ end
 function Profile.start(
 	app: ScreenGui,
 	remotes: Folder,
-	openMenu: ((target: any) -> ())?
+	openMenu: ((target: any) -> ())?,
+	summary: { show: (profile: any) -> (), add: (name: string, amount: number) -> () }?
 ): { open: (handle: string) -> () }?
 	local screen = app:FindFirstChild("Profile") :: any
 	if not screen then
@@ -181,6 +182,9 @@ function Profile.start(
 			profile.nextCursor = response.profile.nextCursor
 		else
 			profile = response.profile
+			if summary and profile.handle == myHandle then
+				summary.show(profile)
+			end
 		end
 		render()
 	end
@@ -205,6 +209,9 @@ function Profile.start(
 		render()
 		local response = invoke(remotes, "SetFollow", userId, following)
 		savingFollow = false
+		if response.ok and summary then
+			summary.add("followingCount", if following then 1 else -1)
+		end
 		local isShown = profile and profile.userId == userId
 		if response.ok and isShown and profile.isFollowing ~= following then
 			profile.isFollowing = following
