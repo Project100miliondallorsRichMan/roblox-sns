@@ -2,6 +2,8 @@
 
 local Players = game:GetService("Players")
 
+local SummaryState = require(script.Parent.SummaryState)
+
 local REMOTE_TIMEOUT_SECONDS = 5
 local RETRY_DELAY_SECONDS = 10
 
@@ -16,18 +18,28 @@ local function invoke(remotes: Folder, name: string, ...: any): any
 	return if succeeded then response else { ok = false }
 end
 
-function Summary.start(app: ScreenGui, remotes: Folder): ()
+function Summary.start(
+	app: ScreenGui,
+	remotes: Folder
+): { show: (profile: any) -> (), add: (name: string, amount: number) -> () }?
 	local rightPanel = (app:FindFirstChild("Content") :: any).RightPanel
 	local onboarding = app:FindFirstChild("Onboarding") :: Frame
 	local button = rightPanel:FindFirstChild("ProfileButton")
 	if not button then
-		return
+		return nil
 	end
 	local loading = false
-	local loaded = false
+	local state: any
+	state = SummaryState.new({
+		changed = function()
+			button.HandleLabel.Text = `@{state.handle}`
+			button.CountLabel.Text = state:text()
+			button.Visible = true
+		end,
+	})
 
 	local function load()
-		if loading or loaded or onboarding.Visible or not rightPanel.Visible then
+		if loading or state.handle or onboarding.Visible or not rightPanel.Visible then
 			return
 		end
 		loading = true
@@ -38,12 +50,7 @@ function Summary.start(app: ScreenGui, remotes: Folder): ()
 			task.delay(RETRY_DELAY_SECONDS, load)
 			return
 		end
-		local profile = response.profile
-		button.HandleLabel.Text = `@{profile.handle}`
-		button.CountLabel.Text =
-			`글 {profile.postCount}  팔로워 {profile.followerCount}  팔로잉 {profile.followingCount}`
-		button.Visible = true
-		loaded = true
+		state:show(response.profile)
 	end
 
 	button.Visible = false
@@ -51,6 +58,14 @@ function Summary.start(app: ScreenGui, remotes: Folder): ()
 	onboarding:GetPropertyChangedSignal("Visible"):Connect(load)
 	rightPanel:GetPropertyChangedSignal("Visible"):Connect(load)
 	task.spawn(load)
+	return {
+		show = function(profile: any)
+			state:show(profile)
+		end,
+		add = function(name: string, amount: number)
+			state:add(name, amount)
+		end,
+	}
 end
 
 return Summary

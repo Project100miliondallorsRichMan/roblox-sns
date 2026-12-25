@@ -32,6 +32,7 @@ camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateLayout)
 updateLayout()
 Screens.guard(app)
 
+local summary = Summary.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 local comments: any
 local feed: any
 local safetyMenu = SafetyMenu.start(
@@ -47,7 +48,7 @@ local safetyMenu = SafetyMenu.start(
 	end
 )
 local openMenu = safetyMenu and safetyMenu.open
-local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, openMenu)
+local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, openMenu, summary)
 Notifications.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
 comments = Comments.start(
 	app,
@@ -60,16 +61,27 @@ feed = Feed.start(
 	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
 	profile and profile.open,
 	comments and comments.open,
-	openMenu
+	openMenu,
+	function()
+		if summary then
+			summary.add("postCount", -1)
+		end
+	end
 )
-local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, feed and feed.add)
+local compose = Compose.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, function(post: any)
+	if feed then
+		feed.add(post)
+	end
+	if summary then
+		summary.add("postCount", 1)
+	end
+end)
 local retryTopic = Topic.start(
 	app,
 	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
 	compose and compose.open,
 	feed and feed.showTopic
 )
-Summary.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder)
 Onboarding.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, function()
 	if feed then
 		task.spawn(feed.retry)

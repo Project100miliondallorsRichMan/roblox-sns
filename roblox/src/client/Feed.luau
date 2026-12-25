@@ -32,7 +32,8 @@ function Feed.start(
 	remotes: Folder,
 	openProfile: ((handle: string) -> ())?,
 	openComments: ((post: any, changed: () -> ()) -> ())?,
-	openMenu: ((target: any) -> ())?
+	openMenu: ((target: any) -> ())?,
+	onDeleted: (() -> ())?
 ): {
 	add: (post: any) -> (),
 	retry: () -> (),
@@ -89,7 +90,11 @@ function Feed.start(
 		if post.authorId == Players.LocalPlayer.UserId then
 			card.DeleteButton.Visible = true
 			DeleteButton.connect(card.DeleteButton, function()
-				return state:delete(post.id)
+				local deleted = state:delete(post.id)
+				if deleted and onDeleted then
+					onDeleted()
+				end
+				return deleted
 			end)
 		end
 		local menuButton = card:FindFirstChild("MenuButton")
