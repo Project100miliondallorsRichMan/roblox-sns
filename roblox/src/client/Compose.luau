@@ -47,6 +47,12 @@ function Compose.start(app: ScreenGui, remotes: Folder, onPosted: ((post: any) -
 	local joined = false
 	local topicRequest: {}? = nil
 	local loadingTopic = false
+	local unlockedPresets: { [string]: boolean } = {}
+	local loadingDecorations = false
+
+	local function isLocked(preset: Instance): boolean
+		return preset:FindFirstChild("Lock") ~= nil and not unlockedPresets[preset.Name]
+	end
 
 	local function render()
 		local restricted = canShareContent == false
@@ -56,9 +62,15 @@ function Compose.start(app: ScreenGui, remotes: Folder, onPosted: ((post: any) -
 		end
 		presets.Visible = not restricted and postType == "TEXT_CARD"
 
-		for _, button in { closeButton, table.unpack(presets:GetChildren()) } :: { Instance } do
-			if button:IsA("GuiButton") then
-				button.Interactable = not saving
+		closeButton.Interactable = not saving
+		for _, preset in presets:GetChildren() do
+			if preset:IsA("GuiButton") then
+				local locked = isLocked(preset)
+				preset.Interactable = not saving and not locked
+				local lock = preset:FindFirstChild("Lock") :: GuiObject?
+				if lock then
+					lock.Visible = locked
+				end
 			end
 		end
 		outfitTab.Interactable = not saving and postType ~= "OUTFIT"
@@ -96,12 +108,38 @@ function Compose.start(app: ScreenGui, remotes: Folder, onPosted: ((post: any) -
 		loadingTopic = false
 	end
 
+	local function loadDecorations()
+		if loadingDecorations then
+			return
+		end
+		loadingDecorations = true
+		local response = invoke(remotes, "GetDecorations")
+		loadingDecorations = false
+		unlockedPresets = {}
+		if response.ok then
+			for _, decoration in response.decorations do
+				if decoration.type == "BACKGROUND" then
+					unlockedPresets[decoration.name] = response.points >= decoration.requiredPoints
+				end
+			end
+		end
+		local selected = bgPreset and presets:FindFirstChild(bgPreset)
+		if selected and isLocked(selected) then
+			bgPreset = nil
+			card.BackgroundColor3 = defaultCardColor
+		end
+		render()
+	end
+
 	local function open(selectedTopic: Topic?)
 		local wasVisible = compose.Visible
 		if wasVisible and not selectedTopic then
 			return
 		end
 		Screens.show(app, "Compose")
+		if not wasVisible then
+			task.spawn(loadDecorations)
+		end
 		if saving then
 			return
 		end
