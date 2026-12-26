@@ -8,6 +8,8 @@
 
 꾸미기(2차 출시)와 차단 목록은 형식을 확정했지만 아직 구현하지 않았습니다(MICcall2004 결정, 2026-12-25).
 
+`추천안`으로 표시한 게임 캡처(2차 출시)는 아직 확정하거나 구현하지 않은 제안입니다.
+
 ## 백엔드 API
 
 로블록스 서버만 호출합니다. 요청과 응답 본문은 JSON입니다.
@@ -251,6 +253,87 @@
 - 정지된 유저는 조회만 할 수 있습니다.
 - 백엔드는 `DECORATION_LOCKED`를 `ACCOUNT_SUSPENDED` 다음, `TEXT_COOLDOWN` 앞에 검사합니다.
 
+### 게임 캡처 (2차 출시, 추천안)
+
+추천안이며 아직 구현하지 않았습니다(#61). 확정하기 전까지는 위에 적은 형식이 그대로 맞습니다. 로블록스 기능은 2026-12-26에 공식 문서로만 확인했고 실제 게임에서 시험하지 않았습니다.
+
+| API | 추가되는 요청 | 응답 `200` |
+|---|---|---|
+| `POST /api/posts` | `type`에 `CAPTURE` 허용, `imageAssetId` 추가 | `Post` |
+| `Post`를 보내는 모든 조회 API | 없음 | `Post`에 `imageAssetId` 추가 |
+| `GET /admin/reports` | 없음 | 신고에 `targetImageAssetId` 추가 |
+
+```json
+{ "type": "CAPTURE", "imageAssetId": 1234567890, "outfit": null, "bgPreset": null, "caption": null, "topicId": 7 }
+```
+
+| `type` | `imageAssetId` | `outfit` | `bgPreset` | `caption` |
+|---|---|---|---|---|
+| `CAPTURE` | 필수 | `null` | `null` | `null` 가능 |
+| `OUTFIT` | `null` | 필수 | `null` | `null` 가능 |
+| `TEXT_CARD` | `null` | `null` | 필수 | 필수 |
+
+- `imageAssetId`는 1 이상 2^53 이하의 정수입니다. DB에는 `image_asset_id`(`BIGINT`)로 저장합니다.
+- 표와 다르면 `INVALID_REQUEST`입니다. 백엔드의 오류 우선순위는 [작성·삭제 API](#작성삭제-api)와 같습니다.
+- `targetImageAssetId`는 신고 대상이 캡처 글일 때만 있고, 나머지는 `null`입니다. 글 없는 캡처는 `targetText`가 `null`이므로 관리자가 대상을 확인하는 데 필요합니다.
+
+#### 촬영부터 게시까지
+
+업로드와 검수 상태는 화면의 메모리에만 둡니다. 백엔드에는 업로드에 성공한 글만 저장하므로 대기 상태 컬럼과 API를 만들지 않습니다.
+
+1. 화면이 [`TakeScreenshotCaptureAsync`](https://create.roblox.com/docs/en-us/reference/engine/classes/CaptureService#TakeScreenshotCaptureAsync)로 촬영합니다. `CaptureScreenshot`으로 찍은 이미지는 업로드할 수 없습니다.
+2. `PromptCaptureGalleryPermissionAsync`로 갤러리 권한을 요청합니다. 거부하면 작성 화면으로 돌아갑니다.
+3. `StartUploadCaptureAsync`로 업로드를 시작하고 받은 `token`을 보관합니다. 다른 화면으로 이동해도 유지합니다.
+4. `CheckUploadCaptureStatusAsync`를 끝날 때까지 반복해서 호출합니다. 몇 분이 걸릴 수 있습니다.
+5. `Success`와 함께 받은 에셋 ID로 `CreatePost`를 호출합니다. 로블록스 서버가 검증한 뒤 백엔드에 저장합니다.
+
+화면은 [`UploadCaptureResult`](https://create.roblox.com/docs/en-us/reference/engine/enums/UploadCaptureResult)를 아래처럼 처리합니다. `Success`가 아니면 `CreatePost`를 호출하지 않습니다.
+
+| 결과 | 화면 상태 |
+|---|---|
+| `UploadPending` | 업로드 대기 |
+| `Success` | 게시 요청 |
+| `CaptureModerated` | 검수 거부. 같은 캡처를 다시 올리지 않음 |
+| `NeedPermission` | 권한 필요 |
+| `UploadQuotaReached` | 업로드 한도 초과 |
+| `CaptureNotInGallery`, `IneligibleCapture`, `UploadFailed` | 업로드 실패. 다시 촬영하도록 안내 |
+
+- `CreatePost`가 실패하면 화면은 에셋 ID를 유지하고, 다시 업로드하지 않고 글만 고쳐 다시 요청합니다.
+- `token`을 저장하지 않으므로 업로드 중에 게임을 나가면 이어서 게시하지 않습니다.
+
+#### 에셋 ID 검증
+
+**클라이언트가 보낸 에셋 ID가 `CaptureService`로 만든 캡처인지 서버가 증명하는 공식 API는 찾지 못했습니다.** 업로드와 상태 확인은 클라이언트 전용이고, `token`을 서버에서 확인하는 방법도 문서에 없습니다. 화면이 보낸 업로드 결과는 위조할 수 있으므로 믿지 않습니다.
+
+로블록스 서버는 저장하기 직전에 [`MarketplaceService:GetProductInfoAsync`](https://create.roblox.com/docs/en-us/reference/engine/classes/MarketplaceService)로 아래를 모두 확인합니다. 하나라도 다르거나 조회에 실패하면 저장하지 않고 `SERVER_ERROR`를 보냅니다.
+
+- `Creator.CreatorType`이 `User`이고 `Creator.CreatorTargetId`가 `player.UserId`와 같음
+- `AssetTypeId`가 캡처의 에셋 유형과 같음
+
+이 검사는 다른 유저의 에셋을 막지만, **유저가 자기 계정에 따로 올린 이미지는 막지 못합니다.**
+
+Open Cloud [`GetAsset`](https://create.roblox.com/docs/en-us/cloud/reference/features/assets#Assets_GetAsset)은 `HttpService`로 부를 수 있고 응답에 `creatingUniverseId`와 `moderationState`가 있습니다. 캡처에도 값이 채워진다면 이 게임에서 만들었고 `Approved`인 에셋만 받도록 강화할 수 있습니다. 다른 유저의 에셋을 우리 API 키로 읽을 수 있는지는 문서에서 확인하지 못했습니다.
+
+#### Remote와 기존 규칙
+
+- 새 Remote와 오류 코드는 없습니다. `CreatePost`에 `imageAssetId`를 더하고, 화면은 `CAPTURE`일 때만 보냅니다.
+- `CreatePost`는 `CONTENT_SHARING_NOT_ALLOWED` → 값의 형식(`SERVER_ERROR`) → `INVALID_TEXT` → `TEXT_COOLDOWN` → `TEXT_FILTERED` → 에셋 ID 검증(`SERVER_ERROR`) 순서로 검사한 뒤 백엔드를 호출합니다.
+- 글이 있는 캡처는 60초 쿨타임을 공유합니다. 글 없는 캡처는 글 없는 코디처럼 60초 쿨타임에서 빼고, 로블록스 서버가 둘을 합쳐 10초 제한(`TEXT_COOLDOWN`)을 적용합니다.
+- `canShareContent`가 `false`이면 `CreatePost`를 거부합니다. 업로드는 서버를 거치지 않으므로 화면이 촬영과 업로드 버튼도 숨깁니다.
+- 신고와 자동 숨김은 `targetType`이 `POST`인 기존 규칙을 그대로 씁니다. 숨긴 캡처 글은 조회 API에서 빠집니다.
+- 글 삭제와 데이터 삭제 웹훅은 백엔드의 글과 `image_asset_id`를 지웁니다. 로블록스에 올라간 에셋은 지우지 않습니다.
+
+#### 정해야 할 것
+
+- 자기 계정에 따로 올린 이미지를 막지 못하는 한계를 받아들일지. 받아들이지 않으면 `GetAsset` 시험에 성공하기 전까지 캡처를 출시하지 않습니다. #66의 완료 조건과 기획서의 외부 이미지 금지에 걸리므로 #66보다 먼저 정합니다.
+- 캡처 에셋의 제작자가 업로드한 유저인지와 `AssetTypeId` 값. Open Cloud의 유형 목록에는 `Image`와 `Screenshot`이 모두 있습니다. 제작자가 유저가 아니면 위 검증을 쓸 수 없습니다.
+- `GetAsset`으로 캡처를 읽을 수 있는지와 `creatingUniverseId`, `moderationState`가 채워지는지.
+- 업로드 전에 `PromptSaveCapturesToGallery`로 저장해야 하는지. `StartUploadCaptureAsync`는 갤러리에 있는 캡처를 요구하지만, `UploadCaptureAsync`의 예제는 저장하지 않고 올립니다.
+- `Success`가 검수 완료를 뜻하는지, 다른 유저에게도 이미지가 보이는지, 게시한 뒤 제재된 이미지를 화면에 어떻게 표시할지.
+- 다시 접속한 뒤에도 `token`이 유효한지. 유효하면 저장해 두고 이어서 게시할지 정합니다.
+- 무엇을 촬영할지. 기본값 `UICaptureMode.None`은 UI 없이 3D 장면만 찍습니다. 다른 게임의 캡처까지 받으면 등급 설문의 Cross-experience content가 **예**로 바뀝니다(#71).
+- 관리자 웹에서 `targetImageAssetId`의 이미지를 보는 방법.
+
 ### 신고와 알림
 
 | API | 요청 | 응답 `200` |
@@ -423,6 +506,7 @@
 | `GetTopic` | 없음 | `{ ok = true, topic = { id, title } }` |
 | `GetFeed` | `{ tab, topicId, cursor }` | `{ ok = true, posts, nextCursor }` |
 | `CreatePost` | `{ type, bgPreset, caption, topicId }` | `{ ok = true, post }` |
+| `CreatePost` (2차 출시, 추천안) | `{ type = "CAPTURE", imageAssetId, caption, topicId }` | `{ ok = true, post }` |
 | `DeletePost` | `postId: number` | `{ ok = true }` |
 | `SetLike` | `postId: number, liked: boolean` | `{ ok = true }` |
 | `GetComments` | `postId: number, cursor: number?` | `{ ok = true, comments, nextCursor }` |
