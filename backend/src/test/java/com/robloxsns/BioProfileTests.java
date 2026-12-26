@@ -141,7 +141,7 @@ class BioProfileTests {
 
 	private void expectSaved(ResultActions result, String handleJson, String bioJson) throws Exception {
 		result.andExpect(status().isOk())
-			.andExpect(content().json("{\"handle\": %s, \"bio\": %s}".formatted(handleJson, bioJson),
+			.andExpect(content().json("{\"handle\": %s, \"bio\": %s, \"border\": null}".formatted(handleJson, bioJson),
 					JsonCompareMode.STRICT));
 	}
 

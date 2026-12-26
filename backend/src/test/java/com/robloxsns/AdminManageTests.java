@@ -95,7 +95,7 @@ class AdminManageTests {
 		for (int i = 0; i < 2; i++) {
 			expect(asAdmin(patch(USER_PATH).content(ACTIVATE)), 200, user("\"minsu_01\"", "ACTIVE"));
 		}
-		expect(changeBio(), 200, "{\"handle\": \"minsu_01\", \"bio\": \"hello\"}");
+		expect(changeBio(), 200, "{\"handle\": \"minsu_01\", \"bio\": \"hello\", \"border\": null}");
 
 		jdbc.update("UPDATE users SET handle = NULL");
 		expect(asAdmin(patch(USER_PATH).content(SUSPEND)), 200, user("null", "SUSPENDED"));
