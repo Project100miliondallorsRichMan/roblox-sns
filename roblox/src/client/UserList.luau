@@ -6,7 +6,13 @@ local Screens = require(script.Parent.Screens)
 local REMOTE_TIMEOUT_SECONDS = 5
 local TYPING_PAUSE_SECONDS = 0.5
 local REQUEST_INTERVAL_SECONDS = 2.2
-local TITLES = { SearchUsers = "유저 검색", GetFollowers = "팔로워", GetFollowing = "팔로잉" }
+local TITLES = {
+	SearchUsers = "유저 검색",
+	GetFollowers = "팔로워",
+	GetFollowing = "팔로잉",
+	GetBlocks = "차단 목록",
+}
+local EMPTY_TEXTS = { SearchUsers = "찾는 유저가 없어요", GetBlocks = "차단한 유저가 없어요" }
 
 local UserList = {}
 
@@ -22,8 +28,13 @@ end
 function UserList.start(
 	app: ScreenGui,
 	remotes: Folder,
-	openProfile: (handle: string) -> ()
-): { openFollowers: (userId: number) -> (), openFollowing: (userId: number) -> () }?
+	openProfile: (handle: string) -> (),
+	unblock: ((userId: number) -> any)?
+): {
+	openFollowers: (userId: number) -> (),
+	openFollowing: (userId: number) -> (),
+	openBlocks: () -> (),
+}?
 	local screen = app:FindFirstChild("UserList") :: any
 	if not screen then
 		return nil
@@ -41,7 +52,7 @@ function UserList.start(
 
 	local function render()
 		local isSearch = remoteName == "SearchUsers"
-		local emptyText = if isSearch then "찾는 유저가 없어요" else "아직 없어요"
+		local emptyText = EMPTY_TEXTS[remoteName] or "아직 없어요"
 		screen.TitleLabel.Text = TITLES[remoteName]
 		screen.SearchInput.Visible = isSearch
 		screen.MoreButton.Text = if loading
@@ -71,16 +82,47 @@ function UserList.start(
 		reset(remoteName, nil)
 	end
 
+	local function connectUnblock(item: any, userId: number)
+		local button = item.UnblockButton
+		button.Visible = unblock ~= nil
+		button.Activated:Connect(function()
+			if not unblock then
+				return
+			end
+			local requested = version
+			button.Text = "해제 중..."
+			button.Interactable = false
+			local response = unblock(userId)
+			if requested ~= version then
+				return
+			end
+			if not response.ok then
+				button.Text = "다시 시도"
+				button.Interactable = true
+				return
+			end
+			table.remove(items, table.find(items, item))
+			item:Destroy()
+			render()
+		end)
+	end
+
 	local function addItem(user: any)
+		local lastItem = items[#items]
 		local item = list.Template:Clone()
-		item.LayoutOrder = #items + 1
+		item.LayoutOrder = if lastItem then lastItem.LayoutOrder + 1 else 1
 		item.Avatar.Image = `rbxthumb://type=AvatarHeadShot&id={user.userId}&w=150&h=150`
 		item.HandleLabel.Text = `@{user.handle}`
 		item.Visible = true
-		item.Activated:Connect(function()
-			close()
-			openProfile(user.handle)
-		end)
+		if remoteName == "GetBlocks" then
+			connectUnblock(item, user.userId)
+		else
+			item.UnblockButton.Visible = false
+			item.Activated:Connect(function()
+				close()
+				openProfile(user.handle)
+			end)
+		end
 		item.Parent = list
 		table.insert(items, item)
 	end
@@ -96,7 +138,9 @@ function UserList.start(
 			return
 		end
 		sentAt[remoteName] = os.clock()
-		local response = invoke(remotes, remoteName, target, nextCursor)
+		local response = if remoteName == "GetBlocks"
+			then invoke(remotes, remoteName, nextCursor)
+			else invoke(remotes, remoteName, target, nextCursor)
 		if requested ~= version then
 			return
 		end
@@ -123,8 +167,8 @@ function UserList.start(
 		end
 	end
 
-	local function openList(listRemoteName: string, userId: number)
-		reset(listRemoteName, userId)
+	local function openList(listRemoteName: string, newTarget: any)
+		reset(listRemoteName, newTarget)
 		Screens.show(app, "UserList")
 		load(0)
 	end
@@ -159,6 +203,9 @@ function UserList.start(
 		end,
 		openFollowing = function(userId: number)
 			openList("GetFollowing", userId)
+		end,
+		openBlocks = function()
+			openList("GetBlocks", true)
 		end,
 	}
 end

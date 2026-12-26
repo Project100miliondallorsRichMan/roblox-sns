@@ -13,7 +13,7 @@ function SafetyMenu.start(
 	app: ScreenGui,
 	remotes: Folder,
 	onBlockChanged: (userId: number, blocked: boolean) -> ()
-): { open: (target: Target) -> () }?
+): { open: (target: Target) -> (), unblock: (userId: number) -> any }?
 	local menu = app:FindFirstChild("SafetyMenu") :: any
 	if not menu then
 		return nil
@@ -56,6 +56,15 @@ function SafetyMenu.start(
 		panel.NoticeLabel.Visible = true
 	end
 
+	local function setBlocked(userId: number, blocked: boolean): any
+		local response = invoke("BlockUser", userId, blocked)
+		if response.ok then
+			blockedUserIds[userId] = blocked
+			onBlockChanged(userId, blocked)
+		end
+		return response
+	end
+
 	local function toggleBlock()
 		local userId = target.userId
 		local blocked = not blockedUserIds[userId]
@@ -68,11 +77,7 @@ function SafetyMenu.start(
 		confirming = false
 		panel.NoticeLabel.Visible = false
 		setSending(true)
-		local response = invoke("BlockUser", userId, blocked)
-		if response.ok then
-			blockedUserIds[userId] = blocked
-			onBlockChanged(userId, blocked)
-		end
+		local response = setBlocked(userId, blocked)
 		renderBlockButton()
 		if requestedOpen ~= openCount then
 			return
@@ -140,6 +145,9 @@ function SafetyMenu.start(
 			setSending(false)
 			renderBlockButton()
 			menu.Visible = true
+		end,
+		unblock = function(userId: number): any
+			return setBlocked(userId, false)
 		end,
 	}
 end

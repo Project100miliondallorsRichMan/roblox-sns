@@ -48,7 +48,13 @@ local safetyMenu = SafetyMenu.start(
 	end
 )
 local openMenu = safetyMenu and safetyMenu.open
-local profile = Profile.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, openMenu, summary)
+local profile = Profile.start(
+	app,
+	ReplicatedStorage:WaitForChild("Remotes") :: Folder,
+	openMenu,
+	summary,
+	safetyMenu and safetyMenu.unblock
+)
 Notifications.start(app, ReplicatedStorage:WaitForChild("Remotes") :: Folder, profile and profile.open)
 comments = Comments.start(
 	app,
