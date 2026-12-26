@@ -3,7 +3,7 @@ local Requests = require("./Requests")
 
 local MAX_CAPTION_LENGTH = 150
 local OUTFIT_INTERVAL_SECONDS = 10
-local BG_PRESETS = { "CORAL", "AMBER", "MINT", "SKY", "LAVENDER", "CHARCOAL" }
+local BG_PRESETS = { "CORAL", "AMBER", "MINT", "SKY", "LAVENDER", "CHARCOAL", "SUNSET", "NIGHT" }
 
 type Result = { ok: boolean, data: any?, code: string? }
 type Session = { handle: string?, hiddenUserIds: { number } }

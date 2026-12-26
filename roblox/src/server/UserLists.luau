@@ -36,6 +36,9 @@ local function accessError(session: Session?, targetId: number?): string?
 end
 
 local function withoutHidden(data: any, hiddenUserIds: { number })
+	if not data.users then
+		return data
+	end
 	local users = {}
 	for _, user in data.users do
 		if not table.find(hiddenUserIds, user.userId) then
@@ -123,6 +126,10 @@ end
 
 function UserLists.following(self: any, player: Player, userId: any, cursor: any): Result
 	return loadFollows(self, player, userId, cursor, "following")
+end
+
+function UserLists.decorations(self: any, player: Player): Result
+	return load(self, player, "decorations", "/api/users/me/decorations", nil)
 end
 
 function UserLists.remove(self: any, userId: number)

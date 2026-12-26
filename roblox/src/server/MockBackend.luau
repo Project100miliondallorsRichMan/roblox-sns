@@ -62,13 +62,28 @@ local function createProfile(handle: string)
 	}
 end
 
+local function createDecorations()
+	return {
+		points = 51,
+		decorations = {
+			{ type = "BACKGROUND", name = "SUNSET", requiredPoints = 50 },
+			{ type = "BORDER", name = "SILVER", requiredPoints = 100 },
+			{ type = "BACKGROUND", name = "NIGHT", requiredPoints = 200 },
+			{ type = "BORDER", name = "GOLD", requiredPoints = 300 },
+		},
+	}
+end
+
 function MockBackend.respond(method: string, path: string, userId: number, body: { [string]: any }?): Result
 	local route = `{method} {string.split(path, "?")[1]}`
 	if route == "POST /api/users/sync" then
 		return { ok = true, data = { handle = nil, hiddenUserIds = {} } }
 	end
 	if route == "PATCH /api/users/me/profile" and body then
-		return { ok = true, data = { handle = body.handle, bio = body.bio } }
+		return { ok = true, data = { handle = body.handle, bio = body.bio, border = body.border } }
+	end
+	if route == "GET /api/users/me/decorations" then
+		return { ok = true, data = createDecorations() }
 	end
 	if route == "POST /api/posts" and body then
 		return { ok = true, data = createPost(userId, body) }

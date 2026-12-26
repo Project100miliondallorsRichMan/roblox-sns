@@ -30,6 +30,16 @@ tests["프로필 수정은 보낸 핸들과 소개글을 돌려준다"] = functi
 	assert(expectData("PATCH", "/api/users/me/profile", { bio = "새 소개글" }).bio == "새 소개글")
 end
 
+tests["꾸미기 목록은 점수와 해금 목록을, 테두리 수정은 보낸 테두리를 돌려준다"] = function()
+	local data = expectData("GET", "/api/users/me/decorations")
+	assert(data.points == 51 and #data.decorations == 4)
+	expectFields(data.decorations[1], { type = "BACKGROUND", name = "SUNSET", requiredPoints = 50 })
+	expectFields(data.decorations[4], { type = "BORDER", name = "GOLD", requiredPoints = 300 })
+	for _, border in { "SILVER", "" } do
+		assert(expectData("PATCH", "/api/users/me/profile", { border = border }).border == border)
+	end
+end
+
 tests["텍스트 카드 작성은 보낸 값과 새 게시물 값을 돌려준다"] = function()
 	local body = { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록", topicId = 7 }
 	local post = expectData("POST", "/api/posts", body)

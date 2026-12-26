@@ -19,7 +19,7 @@ local function setup()
 		end,
 		respond = function(request)
 			if request.method == "PATCH" then
-				return { ok = true, data = { bio = request.body.bio } }
+				return { ok = true, data = request.body }
 			end
 			return {
 				ok = true,
@@ -204,10 +204,11 @@ tests["등록이 안 된 유저는 백엔드를 부르지 않는다"] = function
 	expectCode(state.profiles:get(PLAYER, "minsu_01"), "SERVER_ERROR")
 	expectCode(state.profiles:setFollow(PLAYER, TARGET_ID, true), "SERVER_ERROR")
 	expectCode(state.profiles:setBio(PLAYER, "소개"), "SERVER_ERROR")
+	expectCode(state.profiles:setBorder(PLAYER, "SILVER"), "SERVER_ERROR")
 	assert(#state.requests == 0)
 end
 
-tests["조회와 팔로우와 소개글은 유저마다 각각 하나씩만 처리한다"] = function()
+tests["조회와 팔로우와 소개글과 테두리는 유저마다 각각 하나씩만 처리한다"] = function()
 	local state = setup()
 	local actions = {
 		function(player)
@@ -219,6 +220,9 @@ tests["조회와 팔로우와 소개글은 유저마다 각각 하나씩만 처�
 		function(player)
 			return state.profiles:setBio(player, "소개")
 		end,
+		function(player)
+			return state.profiles:setBorder(player, "SILVER")
+		end,
 	}
 	local paused = {}
 	for _, action in actions do
@@ -228,7 +232,7 @@ tests["조회와 팔로우와 소개글은 유저마다 각각 하나씩만 처�
 		expectCode(action(PLAYER), "SERVER_ERROR")
 		assert(action(OTHER_PLAYER).ok)
 	end
-	assert(#state.requests == 6)
+	assert(#state.requests == 8)
 	for _, request in paused do
 		assert(coroutine.resume(request.thread) and request.result.ok)
 	end
@@ -254,6 +258,29 @@ tests["나갔다 돌아온 유저의 새 요청은 이전 요청이 끝나도 �
 		assert(coroutine.resume(after.thread) and after.result.ok)
 		assert(action().ok)
 	end
+end
+
+tests["테두리는 필터링과 쿨타임 없이 저장하고 빈 값으로 뺄 수 있다"] = function()
+	local state = setup()
+	for index, border in { "SILVER", "GOLD", "" } do
+		local result = state.profiles:setBorder(PLAYER, border)
+		assert(result.ok and result.data.border == border)
+		local request = state.requests[index]
+		assert(request.method == "PATCH" and request.path == "/api/users/me/profile")
+		assert(request.userId == PLAYER.UserId and request.body.border == border)
+		assert(request.body.handle == nil and request.body.bio == nil)
+	end
+	assert(state.filterCalls == 0)
+	assert(state.profiles:setBio(PLAYER, "소개").ok)
+end
+
+tests["없는 테두리는 백엔드를 부르지 않는다"] = function()
+	local state = setup()
+	for _, border in { "BRONZE", "silver", 1, {}, true } do
+		expectCode(state.profiles:setBorder(PLAYER, border), "SERVER_ERROR")
+	end
+	expectCode(state.profiles:setBorder(PLAYER, nil), "SERVER_ERROR")
+	assert(#state.requests == 0)
 end
 
 for name, test in tests do

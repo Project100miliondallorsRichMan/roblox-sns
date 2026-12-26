@@ -250,6 +250,25 @@ tests["나가면 캐시를 지우고 늦게 온 응답도 남기지 않는다"] 
 	assert(next(state.lists.viewers) == nil)
 end
 
+tests["꾸미기 목록은 응답을 그대로 주고 10초 동안 백엔드를 한 번만 부른다"] = function()
+	local state = setup()
+	local decorations = { { type = "BORDER", name = "SILVER", requiredPoints = 100 } }
+	state.respond = function()
+		return { ok = true, data = { points = 51, decorations = decorations } }
+	end
+	for _, now in { 100, 109.9 } do
+		state.now = now
+		local result = state.lists:decorations(PLAYER)
+		assert(result.ok and result.data.points == 51 and result.data.decorations == decorations)
+	end
+	assert(#state.requests == 1)
+	local request = state.requests[1]
+	assert(request.method == "GET" and request.path == "/api/users/me/decorations")
+	assert(request.userId == 7 and request.body == nil and request.canWait == true)
+	state.now = 110
+	assert(state.lists:decorations(PLAYER).ok and #state.requests == 2)
+end
+
 for name, test in tests do
 	test()
 	print("통과: " .. name)
