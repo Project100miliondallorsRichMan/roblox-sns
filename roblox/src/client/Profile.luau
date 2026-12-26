@@ -11,6 +11,10 @@ local UserList = require(script.Parent.UserList)
 local REMOTE_TIMEOUT_SECONDS = 5
 local COLUMNS = ProfileGrid.COLUMNS
 local DEFAULT_CELL_COLOR = Color3.fromRGB(128, 128, 128)
+local BORDER_COLORS = {
+	SILVER = Color3.fromRGB(192, 196, 204),
+	GOLD = Color3.fromRGB(212, 175, 55),
+}
 
 local Profile = {}
 
@@ -128,6 +132,11 @@ function Profile.start(
 	local function render()
 		local isMine = profile and profile.handle == myHandle
 		screen.Avatar.Image = if profile then `rbxthumb://type=AvatarHeadShot&id={profile.userId}&w=150&h=150` else ""
+		local borderColor = profile and BORDER_COLORS[profile.border]
+		screen.Avatar.BorderStroke.Enabled = borderColor ~= nil
+		if borderColor then
+			screen.Avatar.BorderStroke.Color = borderColor
+		end
 		screen.HandleLabel.Text = if profile then `@{profile.handle}` else ""
 		screen.BioLabel.Text = profile and profile.bio or ""
 		screen.PostCount.Text = if profile then tostring(profile.postCount) else ""
