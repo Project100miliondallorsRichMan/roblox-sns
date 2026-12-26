@@ -29,7 +29,34 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 		return
 	end
 	local profile = app:FindFirstChild("Profile") :: any
+	local borders = screen.Borders
 	local saving = false
+
+	local function updateBorderButtons()
+		borders.NONE.Interactable = not saving
+		for _, button in { borders.SILVER, borders.GOLD } do
+			button.Interactable = not saving and not button.Lock.Visible
+		end
+	end
+
+	local function loadDecorations()
+		screen.PointsLabel.Text = ""
+		borders.SILVER.Lock.Visible = true
+		borders.GOLD.Lock.Visible = true
+		updateBorderButtons()
+		local response = invoke(remotes, "GetDecorations")
+		if not response.ok then
+			return
+		end
+		screen.PointsLabel.Text = `내 점수 {response.points}점`
+		for _, decoration in response.decorations do
+			local button = decoration.type == "BORDER" and borders:FindFirstChild(decoration.name)
+			if button then
+				button.Lock.Visible = response.points < decoration.requiredPoints
+			end
+		end
+		updateBorderButtons()
+	end
 
 	local function setSaving(value: boolean)
 		saving = value
@@ -38,6 +65,7 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 		end
 		screen.HandleInput.TextEditable = not saving
 		screen.BioInput.TextEditable = not saving
+		updateBorderButtons()
 	end
 
 	local function save(remoteName: string, value: string, messageFor: (code: string) -> string)
@@ -79,6 +107,12 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 		end
 	end
 
+	local function saveBorder(border: string)
+		if not saving then
+			save("SetBorder", border, Errors.messageFor)
+		end
+	end
+
 	screen.Visible = false
 	screen.HandleInput.ClearTextOnFocus = false
 	screen.BioInput.ClearTextOnFocus = false
@@ -93,12 +127,18 @@ function ProfileEdit.start(app: ScreenGui, remotes: Folder, onSaved: () -> ()): 
 			screen.ErrorLabel.Text = ""
 		end
 		Screens.show(app, "ProfileEdit")
+		loadDecorations()
 	end)
 	screen.CloseButton.Activated:Connect(function()
 		Screens.show(app, "Profile")
 	end)
 	screen.SaveHandleButton.Activated:Connect(saveHandle)
 	screen.SaveBioButton.Activated:Connect(saveBio)
+	for name, border in { NONE = "", SILVER = "SILVER", GOLD = "GOLD" } do
+		borders[name].Activated:Connect(function()
+			saveBorder(border)
+		end)
+	end
 end
 
 return ProfileEdit
