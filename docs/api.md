@@ -2,11 +2,11 @@
 
 화면, 로블록스 서버, 백엔드가 주고받는 형식입니다. 바꿀 때는 이 형식을 쓰는 다른 기능 담당자 한 명이 확인합니다.
 
-현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API와 차단, 5단계(2차 출시) 중 유저 검색과 팔로우 목록입니다.
+현재 범위는 1단계(유저 등록, 핸들 설정)와 2단계(게시물, 피드, 좋아요, 댓글, 팔로우, 프로필, 오늘의 주제), 3단계 중 관리자 API와 차단·차단 목록, 5단계(2차 출시) 중 유저 검색과 팔로우 목록, 활동 포인트와 꾸미기입니다.
 
 3단계의 신고, 알림, 새 글 배지, 데이터 삭제 웹훅도 포함합니다.
 
-꾸미기(2차 출시)와 차단 목록은 형식을 확정했지만 아직 구현하지 않았습니다(MICcall2004 결정, 2026-12-25).
+꾸미기(2차 출시)와 차단 목록은 구현했습니다(#216~#218, #62, #65, #68).
 
 ## 백엔드 API
 
@@ -210,7 +210,7 @@
 - 셋 다 `X-Roblox-User-Id`의 유저가 차단했거나 그 유저를 차단한 유저를 뺍니다. 핸들이 없는 유저도 뺍니다.
 - 없는 유저나 차단 관계인 유저의 팔로우 목록을 조회하면 `NOT_FOUND`를 보냅니다.
 
-### 차단 목록 (아직 구현하지 않음)
+### 차단 목록
 
 | API | 쿼리 파라미터 | 응답 `200` |
 |---|---|---|
@@ -222,7 +222,7 @@
 
 ### 꾸미기 (2차 출시)
 
-확정한 형식이며 아직 구현하지 않았습니다(#61). 아래 값은 2차 출시에 추가되며, 그 전까지는 위에 적은 형식이 그대로 맞습니다. 점수와 해금 목록은 [기획서](sns_mvp.md#활동-포인트와-꾸미기-2차-출시)를 따릅니다.
+구현한 형식입니다(#61, #62). 점수와 해금 목록은 [기획서](sns_mvp.md#활동-포인트와-꾸미기-2차-출시)를 따릅니다.
 
 | API | 2차 출시에 추가되는 요청 | 응답 `200` |
 |---|---|---|
@@ -431,7 +431,7 @@
 | `GetProfile` | `handle: string, cursor: number?` | `{ ok = true, profile }` |
 | `SetFollow` | `userId: number, following: boolean` | `{ ok = true }` |
 | `BlockUser` | `userId: number, blocked: boolean` | `{ ok = true }` |
-| `GetBlocks` (아직 구현하지 않음) | `cursor: number?` | `{ ok = true, users, nextCursor }` |
+| `GetBlocks` | `cursor: number?` | `{ ok = true, users, nextCursor }` |
 | `SearchUsers` (2차 출시) | `query: string` | `{ ok = true, users }` |
 | `GetFollowers` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
 | `GetFollowing` (2차 출시) | `userId: number, cursor: number?` | `{ ok = true, users, nextCursor }` |
