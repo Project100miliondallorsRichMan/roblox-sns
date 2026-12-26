@@ -27,7 +27,8 @@ function Profile.start(
 	app: ScreenGui,
 	remotes: Folder,
 	openMenu: ((target: any) -> ())?,
-	summary: { show: (profile: any) -> (), add: (name: string, amount: number) -> () }?
+	summary: { show: (profile: any) -> (), add: (name: string, amount: number) -> () }?,
+	unblock: ((userId: number) -> any)?
 ): { open: (handle: string) -> () }?
 	local screen = app:FindFirstChild("Profile") :: any
 	if not screen then
@@ -35,6 +36,7 @@ function Profile.start(
 	end
 	local grid = screen.Grid :: any
 	local menuButton = screen:FindFirstChild("MenuButton")
+	local blocksButton = screen:FindFirstChild("BlocksButton")
 	local compose = app:FindFirstChild("Compose")
 	local presets = compose and compose:FindFirstChild("Presets")
 	local outfitFrame = grid.Template:FindFirstChild("Outfit")
@@ -137,6 +139,9 @@ function Profile.start(
 		screen.FollowButton.Interactable = not savingFollow
 		if menuButton then
 			menuButton.Visible = openMenu ~= nil and profile ~= nil and not isMine
+		end
+		if blocksButton then
+			blocksButton.Visible = profile ~= nil and isMine
 		end
 		screen.MoreButton.Text = if loading then "불러오는 중..." else loadError or "더 보기"
 		screen.MoreButton.Visible = loading
@@ -259,7 +264,7 @@ function Profile.start(
 			open(nil)
 		end
 	end)
-	local userList = UserList.start(app, remotes, open)
+	local userList = UserList.start(app, remotes, open, unblock)
 	local function connectList(buttonName: string, openList: (userId: number) -> ())
 		local button = screen:FindFirstChild(buttonName, true)
 		if button then
@@ -273,6 +278,7 @@ function Profile.start(
 	if userList then
 		connectList("FollowersButton", userList.openFollowers)
 		connectList("FollowingButton", userList.openFollowing)
+		connectList("BlocksButton", userList.openBlocks)
 	end
 	return { open = open }
 end

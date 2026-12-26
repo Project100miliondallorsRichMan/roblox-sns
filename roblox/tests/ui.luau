@@ -63,6 +63,7 @@ local REQUIRED_PATHS = {
 	Profile = {
 		"CloseButton",
 		"MenuButton",
+		"BlocksButton",
 		"Avatar",
 		"HandleLabel",
 		"BioLabel",
@@ -92,6 +93,7 @@ local REQUIRED_PATHS = {
 		"MoreButton",
 		"List.Template.Avatar",
 		"List.Template.HandleLabel",
+		"List.Template.UnblockButton",
 	},
 	Comments = {
 		"CloseButton",

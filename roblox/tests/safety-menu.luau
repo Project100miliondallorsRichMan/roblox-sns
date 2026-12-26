@@ -23,7 +23,7 @@ local function createButton(name, isShown)
 end
 
 local function setup()
-	local state = { time = 100, reports = {} }
+	local state = { time = 100, reports = {}, blocks = {}, changes = {} }
 	local menu
 	local reasons = { Visible = false }
 	local function isMenuShown()
@@ -50,11 +50,19 @@ local function setup()
 	}
 	state.panel = menu.Panel
 
-	local remote = {
-		InvokeServer = function(_, payload)
-			table.insert(state.reports, payload)
-			return { ok = true }
-		end,
+	local remotes = {
+		Report = {
+			InvokeServer = function(_, payload)
+				table.insert(state.reports, payload)
+				return { ok = true }
+			end,
+		},
+		BlockUser = {
+			InvokeServer = function(_, userId, blocked)
+				table.insert(state.blocks, { userId = userId, blocked = blocked })
+				return state.blockResponse or { ok = true }
+			end,
+		},
 	}
 	local SafetyMenu = luau.load(SOURCE, {
 		debugName = "SafetyMenu",
@@ -76,10 +84,12 @@ local function setup()
 		end,
 	}, {
 		WaitForChild = function(_, name)
-			assert(name == "Report")
-			return remote
+			return assert(remotes[name])
 		end,
-	}, function() end)
+	}, function(userId, blocked)
+		table.insert(state.changes, { userId = userId, blocked = blocked })
+	end)
+	state.unblock = safetyMenu.unblock
 
 	function state.open()
 		safetyMenu.open({ type = "POST", id = 7, userId = 3, handle = "minji" })
@@ -136,6 +146,31 @@ tests["메뉴를 닫았다가 다시 열어도 신고하기 직후에는 신고�
 	state.time += 1
 	state.spam.press()
 	assert(#state.reports == 1)
+end
+
+tests["차단 목록에서 해제하면 숨김을 풀고 메뉴에 차단하기가 보인다"] = function()
+	local state = setup()
+	state.open()
+	state.panel.BlockButton.press()
+	state.panel.BlockButton.press()
+	assert(state.panel.BlockButton.Text == "차단 해제")
+	assert(state.unblock(3).ok)
+	assert(#state.blocks == 2 and state.blocks[2].userId == 3 and state.blocks[2].blocked == false)
+	assert(#state.changes == 2 and state.changes[2].userId == 3 and state.changes[2].blocked == false)
+	state.open()
+	assert(state.panel.BlockButton.Text == "차단하기")
+end
+
+tests["차단 목록에서 해제하지 못하면 응답을 돌려주고 차단을 유지한다"] = function()
+	local state = setup()
+	state.open()
+	state.panel.BlockButton.press()
+	state.panel.BlockButton.press()
+	state.blockResponse = { ok = false, code = "SERVER_ERROR" }
+	assert(state.unblock(3) == state.blockResponse)
+	assert(#state.changes == 1)
+	state.open()
+	assert(state.panel.BlockButton.Text == "차단 해제")
 end
 
 for name, test in tests do
