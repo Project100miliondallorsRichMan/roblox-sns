@@ -195,6 +195,15 @@ tests["잘못된 postId는 백엔드를 부르지 않는다"] = function()
 	expectCode(state.posts:delete(PLAYER, 101), "NOT_FOUND")
 end
 
+tests["해금 배경은 점수 검사 없이 백엔드로 보낸다"] = function()
+	for _, bgPreset in { "SUNSET", "NIGHT" } do
+		local state = setup()
+		local card = { type = "TEXT_CARD", bgPreset = bgPreset, caption = "글" }
+		assert(state.posts:create(PLAYER, card).ok)
+		expectBody(state.requests[1].body, card)
+	end
+end
+
 tests["잘못된 작성 값은 백엔드를 부르지 않는다"] = function()
 	local state = setup()
 	local values = {

@@ -286,6 +286,23 @@ setBio.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, b
 end)
 setBio.Parent = remotes
 
+local setBorder = Instance.new("RemoteFunction")
+setBorder.Name = "SetBorder"
+setBorder.OnServerInvoke = Policy.guard(canShareContent, function(player: Player, border: any)
+	local result = profiles:setBorder(player, border)
+	return { ok = result.ok, border = if result.ok then result.data.border else nil, code = result.code }
+end)
+setBorder.Parent = remotes
+
+local getDecorations = Instance.new("RemoteFunction")
+getDecorations.Name = "GetDecorations"
+getDecorations.OnServerInvoke = function(player: Player)
+	local result = userLists:decorations(player)
+	local data = result.data or {}
+	return { ok = result.ok, points = data.points, decorations = data.decorations, code = result.code }
+end
+getDecorations.Parent = remotes
+
 local blockUser = Instance.new("RemoteFunction")
 blockUser.Name = "BlockUser"
 blockUser.OnServerInvoke = function(player: Player, userId: any, blocked: any)

@@ -2,6 +2,7 @@
 local Requests = require("./Requests")
 
 local MAX_BIO_LENGTH = 80
+local BORDERS = { "", "SILVER", "GOLD" }
 
 type Result = { ok: boolean, data: any?, code: string? }
 type Session = { handle: string?, hiddenUserIds: { number } }
@@ -20,7 +21,7 @@ local function isHandle(value: any): boolean
 end
 
 function Profiles.new(deps: Deps)
-	return setmetatable({ deps = deps, loading = {}, following = {} }, Profiles)
+	return setmetatable({ deps = deps, loading = {}, following = {}, bordering = {} }, Profiles)
 end
 
 function Profiles.get(self: any, player: Player, handle: any, cursor: any): Result
@@ -71,9 +72,19 @@ function Profiles.setBio(self: any, player: Player, bio: any): Result
 	end, true)
 end
 
+function Profiles.setBorder(self: any, player: Player, border: any): Result
+	if not self.deps.get(player.UserId) or type(border) ~= "string" or not table.find(BORDERS, border) then
+		return { ok = false, code = "SERVER_ERROR" }
+	end
+	return Requests.runExclusive(self.bordering, player.UserId, function()
+		return self.deps.request("PATCH", "/api/users/me/profile", player.UserId, { border = border })
+	end)
+end
+
 function Profiles.remove(self: any, userId: number)
 	self.loading[userId] = nil
 	self.following[userId] = nil
+	self.bordering[userId] = nil
 end
 
 return Profiles
