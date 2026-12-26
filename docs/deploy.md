@@ -1,6 +1,6 @@
 # 개발용 백엔드 AWS 배포
 
-이슈 #6의 개발 서버 문서다. 팀원이 같은 게임과 데이터를 함께 보도록 서버를 계속 켜 둔다(사용자 결정, 2026-12-24). 일상 개발은 로컬 백엔드로 한다. 확인한 범위는 아래 "확인 상태"에 있다.
+이슈 #6의 개발 서버 문서다. 팀원이 같은 게임과 데이터를 함께 보도록 서버를 계속 켜 둔다(사용자 결정, 2026-12-24). 출시 서버로도 이 서버를 그대로 쓴다(MICcall2004 결정, 2026-12-26). 일상 개발은 로컬 백엔드로 한다. 확인한 범위는 아래 "확인 상태"에 있다.
 
 ## 구성
 
@@ -106,16 +106,16 @@ RDS로 옮긴 뒤에는 자동 백업의 보존 기간을 7일로 하고, 특정
 - [x] 재생성 스크립트: EC2 생성 요청의 `--dry-run`, 가짜 `aws`로 두 스크립트의 순서와 실패 시 중단, 로컬 PostgreSQL 18에서 복원 부분 (2026-12-23)
 - [x] 로컬 PostgreSQL 18에서 게시물과 팔로우가 든 DB를 백업해 새 DB에 복원하고, 백엔드가 그 DB로 프로필을 조회함 (2026-12-23)
 - [x] 재생성 스크립트를 실제 AWS에서 끝까지 실행하고, 옛 백업 복원과 V9 적용, 비밀키를 넣은 호출의 응답을 확인 (2026-12-24)
-- [x] 비공개 테스트 게임의 Roblox Secrets Store에 `server_secret`을 등록하고(도메인은 `roblox-sns-dev.duckdns.org`로 제한) 실제 Roblox에서 접속해 유저, 글, 좋아요, 댓글이 AWS DB에 저장됨 (2026-12-24). 출시할 게임의 소유 계정은 아직 정하지 않았다
+- [x] 비공개 테스트 게임의 Roblox Secrets Store에 `server_secret`을 등록하고(도메인은 `roblox-sns-dev.duckdns.org`로 제한) 실제 Roblox에서 접속해 유저, 글, 좋아요, 댓글이 AWS DB에 저장됨 (2026-12-24). 이 게임(`Miccall_04` 소유)을 그대로 출시용으로 쓴다(MICcall2004 결정, 2026-12-26)
 - [x] 백엔드 주소 선택(`BackendTarget.luau`, #100). Studio는 로컬 비밀키가 있으면 localhost, 없으면 예시 응답을 쓰고, 실제 게임은 AWS를 쓴다
 - [x] `main` `12552bd9160b`(Flyway V10) 배포 및 `/roblox-sns/dev/ERASURE_WEBHOOK_SECRET` 등록, 새 `deploy.sh`·`Caddyfile`(1MB 제한)·6시간 백업 타이머·컨테이너 메모리 상한(`db` 512MB, `backend` 1024MB/`-Xmx768m`, `caddy` 128MB) 적용, HTTPS 응답(`/api/users/sync` 401, `/webhooks/roblox/erasure` 401, `/admin-web/index.html` 200) 확인 (2026-12-24)
 - [x] 백업한 뒤 `main` `0d8d93a2d117` 배포. Flyway는 V10 그대로이고 HTTPS 응답(`/api/users/sync` 401, `/api/notifications/unread` 401) 확인 (2026-12-26)
+- [x] 백업한 뒤 `main` `5408274a5da9` 배포, Flyway V11 적용 성공 (2026-12-26)
 - [x] `backend` 컨테이너를 끈 채 실제 게임(PC)에 접속하면 오류 안내와 "다시 시도"가 나오고, 켠 뒤 누르면 데이터를 다시 불러옴 (#194, 2026-12-26). 플레이 도중에 꺼지는 경우는 확인하지 않았다
 
 ## 출시 전에 할 일
 
 - 1차 출시는 현재 EC2 1대 + Docker PostgreSQL + S3 백업 구성으로 시작한다. 6시간 백업 주기, 컨테이너별 메모리 상한(`db` 512MB, `backend` 1024MB/`-Xmx768m`, `caddy` 128MB), Docker 로그 로테이션(`10m` x 3)은 적용했다.
-- 구매한 도메인으로 바꾼다.
 
 ## 유저 증가 후 검토할 일
 
