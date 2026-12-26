@@ -39,6 +39,12 @@ class UserController {
 
 	@PatchMapping("/api/users/me/profile")
 	ProfileResponse updateProfile(@RequestHeader("X-Roblox-User-Id") long userId, @RequestBody ProfileRequest request) {
+		if (request.border() != null) {
+			if (request.handle() != null || request.bio() != null) {
+				throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+			}
+			return profiles.changeBorder(userId, request.border());
+		}
 		if (request.bio() == null) {
 			return profiles.changeHandle(userId, request.handle());
 		}

@@ -79,7 +79,7 @@ class PostListTests {
 		insertPost(AUTHOR, true);
 		insertPost(OTHER, false);
 		String expected = """
-				{"userId": %d, "handle": "minsu_.01", "bio": "코디 기록장", "postCount": 1, "followerCount": 2,
+				{"userId": %d, "handle": "minsu_.01", "bio": "코디 기록장", "border": null, "postCount": 1, "followerCount": 2,
 				"followingCount": 1, "isFollowing": %s, "posts": [{"id": %d, "authorId": %d,
 				"authorHandle": "minsu_.01", "type": "TEXT_CARD", "outfit": null, "bgPreset": "MINT", "caption": "글",
 				"topicId": %d, "likeCount": 3, "commentCount": 2, "createdAt": 1766448000}], "nextCursor": null}""";

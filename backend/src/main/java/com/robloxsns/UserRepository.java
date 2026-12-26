@@ -33,27 +33,29 @@ class UserRepository {
 
 	Optional<ProfileView> findProfile(String handle, long viewerId, PostPage page) {
 		return jdbc.query("""
-				SELECT roblox_user_id, bio,
+				SELECT roblox_user_id, bio, border,
 				    (SELECT count(*) FROM posts WHERE author_id = roblox_user_id AND NOT is_hidden) AS post_count,
 				    (SELECT count(*) FROM follows WHERE following_id = roblox_user_id) AS follower_count,
 				    (SELECT count(*) FROM follows WHERE follower_id = roblox_user_id) AS following_count,
 				    EXISTS (SELECT 1 FROM follows WHERE follower_id = ? AND following_id = roblox_user_id) AS is_following
 				FROM users WHERE handle = ?
 				""", (rs, row) -> new ProfileView(rs.getLong("roblox_user_id"), handle, rs.getString("bio"),
-				rs.getLong("post_count"), rs.getLong("follower_count"), rs.getLong("following_count"),
-				rs.getBoolean("is_following"), page.posts(), page.nextCursor()), viewerId, handle)
+				rs.getString("border"), rs.getLong("post_count"), rs.getLong("follower_count"),
+				rs.getLong("following_count"), rs.getBoolean("is_following"), page.posts(), page.nextCursor()),
+				viewerId, handle)
 			.stream()
 			.findFirst();
 	}
 
 	Optional<HandleState> lockHandleState(long userId) {
 		return jdbc.query("""
-				SELECT handle, bio, status = 'SUSPENDED' AS suspended,
+				SELECT handle, bio, border, status = 'SUSPENDED' AS suspended,
 				    handle_changed_at > now() - interval '30 days' AS change_limited,
 				    last_text_submitted_at > now() - interval '60 seconds' AS cooling_down
 				FROM users WHERE roblox_user_id = ? FOR NO KEY UPDATE
 				""", (rs, row) -> new HandleState(rs.getString("handle"), rs.getString("bio"),
-				rs.getBoolean("suspended"), rs.getBoolean("change_limited"), rs.getBoolean("cooling_down")), userId)
+				rs.getString("border"), rs.getBoolean("suspended"), rs.getBoolean("change_limited"),
+				rs.getBoolean("cooling_down")), userId)
 			.stream()
 			.findFirst();
 	}
@@ -71,6 +73,10 @@ class UserRepository {
 
 	void saveBio(long userId, String bio) {
 		jdbc.update("UPDATE users SET bio = ?, last_text_submitted_at = now() WHERE roblox_user_id = ?", bio, userId);
+	}
+
+	void saveBorder(long userId, String border) {
+		jdbc.update("UPDATE users SET border = ? WHERE roblox_user_id = ?", border, userId);
 	}
 
 	void startTextCooldown(long userId) {

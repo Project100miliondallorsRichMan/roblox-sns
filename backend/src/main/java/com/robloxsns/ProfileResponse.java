@@ -1,4 +1,4 @@
 package com.robloxsns;
 
-record ProfileResponse(String handle, String bio) {
+record ProfileResponse(String handle, String bio, String border) {
 }

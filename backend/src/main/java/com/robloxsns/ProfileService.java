@@ -1,5 +1,7 @@
 package com.robloxsns;
 
+import java.util.Set;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -8,13 +10,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ProfileService {
 
+	private static final Set<String> BORDERS = Set.of("SILVER", "GOLD");
+
 	private final UserRepository users;
 
 	private final PostService posts;
 
-	ProfileService(UserRepository users, PostService posts) {
+	private final DecorationService decorations;
+
+	ProfileService(UserRepository users, PostService posts, DecorationService decorations) {
 		this.users = users;
 		this.posts = posts;
+		this.decorations = decorations;
 	}
 
 	ProfileView findProfile(long viewerId, String handle, Long cursor, int limit) {
@@ -29,7 +36,7 @@ class ProfileService {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_HANDLE");
 		}
 		HandleState current = lockActiveUser(userId);
-		ProfileResponse changed = new ProfileResponse(handle, current.bio());
+		ProfileResponse changed = new ProfileResponse(handle, current.bio(), current.border());
 		if (handle.equals(current.handle())) {
 			return changed;
 		}
@@ -63,7 +70,26 @@ class ProfileService {
 		}
 		String saved = bio.isEmpty() ? null : bio;
 		users.saveBio(userId, saved);
-		return new ProfileResponse(current.handle(), saved);
+		return new ProfileResponse(current.handle(), saved, current.border());
+	}
+
+	@Transactional
+	ProfileResponse changeBorder(long userId, String border) {
+		if (!border.isEmpty() && !BORDERS.contains(border)) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+		}
+		HandleState current = lockActiveUser(userId);
+		String saved = border.isEmpty() ? null : border;
+		if (saved != null) {
+			DecorationPage unlocks = decorations.findDecorations(userId);
+			if (unlocks.decorations().stream()
+				.noneMatch(decoration -> decoration.name().equals(saved)
+						&& unlocks.points() >= decoration.requiredPoints())) {
+				throw new ApiException(HttpStatus.FORBIDDEN, "DECORATION_LOCKED");
+			}
+		}
+		users.saveBorder(userId, saved);
+		return new ProfileResponse(current.handle(), current.bio(), saved);
 	}
 
 	private HandleState lockActiveUser(long userId) {
