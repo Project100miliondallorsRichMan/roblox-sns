@@ -59,6 +59,8 @@ local REQUIRED_PATHS = {
 		"Presets.SKY",
 		"Presets.LAVENDER",
 		"Presets.CHARCOAL",
+		"Presets.SUNSET.Lock",
+		"Presets.NIGHT.Lock",
 	},
 	Profile = {
 		"CloseButton",
