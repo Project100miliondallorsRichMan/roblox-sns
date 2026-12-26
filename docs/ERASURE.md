@@ -2,15 +2,17 @@
 
 로블록스가 유저의 데이터 삭제를 요청하면 백엔드의 웹훅이 자동으로 지운다. 형식과 삭제 범위는 [`api.md`](api.md#데이터-삭제-웹훅)에 있다. 이 문서는 웹훅 등록과, 자동 삭제가 빠졌을 때 사람이 하는 일을 다룬다.
 
-## 웹훅 등록 (한 번)
+## 웹훅 등록 (게임 소유 계정마다 한 번)
 
 그룹 게임은 그룹 소유자만 등록하고 받을 수 있다.
 
 1. 비밀키를 만들어 Parameter Store의 `/roblox-sns/dev/ERASURE_WEBHOOK_SECRET`에 `SecureString`으로 저장한다. 값은 Git, 이슈, 채팅에 남기지 않는다. 그다음 **켜져 있는 서버의 `/opt/roblox-sns/deploy.sh`를 새 파일로 바꾼 뒤** 배포한다. 옛 파일로 배포하면 비밀키가 전달되지 않아 백엔드가 시작되지 않는다. `Caddyfile`도 새 파일로 바꾸고 `caddy` 컨테이너를 다시 시작해야 요청 크기 제한이 적용된다.
-2. [Creator Hub](https://create.roblox.com/)에서 게임을 고르고 Configurations → Webhooks → Add Webhook을 누른다.
-3. URL은 `https://roblox-sns-dev.duckdns.org/webhooks/roblox/erasure`, 비밀키는 1번과 같은 값으로 넣는다.
-4. 트리거는 `Right to Erasure Request`를 고른다. 화면에는 `Right to Erasure / Deletion Request`로 보일 수 있다.
-5. Test Response를 눌러 성공하는지 확인하고 저장한다. 테스트로는 아무 데이터도 지워지지 않는다.
+2. 게임을 소유한 계정으로 로그인해 계정 설정의 [Webhook 화면](https://create.roblox.com/settings/webhooks)을 연다. 게임의 Configurations에 있는 Webhook에는 삭제 트리거가 없다.
+3. Webhook URL은 `https://roblox-sns-dev.duckdns.org/webhooks/roblox/erasure`, 이름은 `roblox-sns-erasure`로 넣는다. "보안 비밀 포함"을 켜고 1번과 같은 비밀키를 넣는다.
+4. 트리거는 "규정 준수" 아래의 "삭제권 이행 요청"(`Right to Erasure Request`)을 고른다.
+5. "샘플 응답 전송"을 눌러 서버가 `200`을 보내는지 확인하고 "저장"을 누른다. 테스트로는 아무 데이터도 지워지지 않는다.
+
+비공개 테스트 게임을 소유한 MICcall2004의 계정(`Miccall_04`)에는 등록했고, 샘플 응답에 서버가 `200`을 보냈다(2026-12-26). 출시용 게임을 소유한 계정이 다르면 그 계정에서 다시 등록한다.
 
 비밀키를 바꿀 때는 Parameter Store와 Creator Hub를 모두 바꾸고 다시 배포한다.
 
