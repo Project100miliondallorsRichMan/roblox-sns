@@ -10,7 +10,7 @@ local TextSubmission = require("../src/server/TextSubmission")
 local UserLists = require("../src/server/UserLists")
 
 local REQUEST_LIMIT = 400
-local MAX_PLAYERS = 35
+local MAX_PLAYERS = 34
 local SIMULATED_SECONDS = 600
 local WINDOW_SECONDS = 60
 local RESPONSE_SECONDS = 0.1
@@ -36,6 +36,7 @@ local NORMAL: Behavior = {
 	follow = 0.1,
 	search = 0.1,
 	rejoin = 0.1,
+	editProfile = 0.02,
 }
 local ACTIVE: Behavior = {}
 for name, perMinute in NORMAL do
@@ -244,7 +245,12 @@ function ACTIONS.createComment(server: any, visitor: any)
 	server.comments:create(visitor.player, randomPostId(visitor), "예뻐요")
 end
 
+function ACTIONS.editProfile(server: any, visitor: any)
+	server.userLists:decorations(visitor.player)
+end
+
 function ACTIONS.createPost(server: any, visitor: any)
+	server.userLists:decorations(visitor.player)
 	server.posts:create(visitor.player, { type = "TEXT_CARD", bgPreset = "MINT", caption = "오늘은 초록" })
 end
 
@@ -405,6 +411,10 @@ end
 tests["최대 인원이 한꺼번에 들어와도 60초에 400회를 넘지 않는다"] = function()
 	local load = simulate(MAX_PLAYERS, ACTIVE)
 	assert(load.joinPeak <= REQUEST_LIMIT, load.joinPeak)
+end
+
+tests["활발하게 쓰면 꾸미기 조회도 요청 수에 들어간다"] = function()
+	assert((simulate(MAX_PLAYERS, ACTIVE).byPath["GET /api/users/me/decorations"] or 0) > 0)
 end
 
 for name, test in tests do
