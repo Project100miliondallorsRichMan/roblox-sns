@@ -274,7 +274,7 @@
 | `TEXT_CARD` | `null` | `null` | 필수 | 필수 |
 
 - `imageAssetId`는 1 이상 2^53 이하의 정수입니다. DB에는 `image_asset_id`(`BIGINT`)로 저장합니다.
-- 표와 다르면 `INVALID_REQUEST`입니다. 백엔드의 오류 우선순위는 [작성·삭제 API](#작성삭제-api)와 같습니다.
+- `type`, `imageAssetId`, `outfit`, `bgPreset`이 표와 다르면 `INVALID_REQUEST`, `caption`이 표나 길이 제한과 다르면 `INVALID_TEXT`입니다. 백엔드의 오류 우선순위는 [작성·삭제 API](#작성삭제-api)와 같습니다.
 - `targetImageAssetId`는 신고 대상이 캡처 글일 때만 있고, 나머지는 `null`입니다. 글 없는 캡처는 `targetText`가 `null`이므로 관리자가 대상을 확인하는 데 필요합니다.
 
 #### 촬영부터 게시까지
